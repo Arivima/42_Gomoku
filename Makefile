@@ -80,5 +80,10 @@ fclean: clean
 
 re: fclean all
 
-.PHONY: all run test clean fclean re
+install-hooks:
+	@cp scripts/pre-commit .git/hooks/pre-commit
+	@chmod +x .git/hooks/pre-commit
+	@echo "$(GREEN)Git hooks installed$(RESET)"
+
+.PHONY: all run test clean fclean re install-hooks
 

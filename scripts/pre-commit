@@ -1,0 +1,35 @@
+#!/bin/sh
+
+# ── 1. Protect main branch ───────────────────────────────────────────────────
+BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null)
+if [ "$BRANCH" = "main" ]; then
+    echo "✗ Direct commits to 'main' are forbidden — use a branch."
+    exit 1
+fi
+
+# ── 2. clang-format auto-fix staged C++ files ────────────────────────────────
+if command -v clang-format >/dev/null 2>&1; then
+    STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(cpp|hpp|h)$')
+    if [ -n "$STAGED" ]; then
+        echo "→ clang-format..."
+        echo "$STAGED" | xargs clang-format -i
+        echo "$STAGED" | xargs git add
+    fi
+else
+    echo "⚠  clang-format not found — skipping (brew install clang-format)"
+fi
+
+# ── 3. No debug std::cout in src/ ────────────────────────────────────────────
+STAGED_SRC=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^src/.*\.(cpp|hpp)$')
+if [ -n "$STAGED_SRC" ]; then
+    COUT_HITS=$(git diff --cached -- $STAGED_SRC | grep '^+' | grep -v '^+++' | grep 'std::cout' || true)
+    if [ -n "$COUT_HITS" ]; then
+        echo "✗ Debug std::cout found in src/ — remove before committing:"
+        echo "$COUT_HITS"
+        exit 1
+    fi
+fi
+
+# ── 4. Tests ─────────────────────────────────────────────────────────────────
+echo "→ make test..."
+make test
