@@ -30,6 +30,7 @@ A graphical Gomoku implementation in C++17 with SFML, featuring full game rules 
 ```bash
 brew install sfml
 brew install googletest   # optional, for tests
+brew install clang-format
 ```
 
 ### Build & run

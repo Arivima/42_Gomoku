@@ -1,252 +1,425 @@
-# Architecture
+# Gomoku — Architecture & User Flow
 
-## Overview
+## 1. System Overview (C4 Container)
 
-The project is split into three layers with clear ownership boundaries:
+```mermaid
+graph TD
+  Player(["Player\nhuman · mouse & keyboard"])
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                   Rendering Layer (SFML)                 │
-│  BoardRenderer  PanelRenderer  PopupRenderer  StartScreen│
-│  BottomBarRenderer                                       │
-└──────────────────────────┬──────────────────────────────┘
-                           │ reads UIState (immutable snapshot)
-┌──────────────────────────▼──────────────────────────────┐
-│               Application Layer (orchestration)          │
-│  GomokuApp — event loop, AI scheduling, UIState builder  │
-│  UIState — immutable frame snapshot passed to renderers  │
-│  Palette — centralized color scheme (dark / light)       │
-│  AiStatsAccumulator — timing metrics                     │
-└────────────────┬──────────────────────────┬─────────────┘
-                 │ owns & drives            │ calls
-┌────────────────▼──────────┐  ┌───────────▼─────────────┐
-│      Game (rules engine)  │  │    AiEngine (stateless)  │
-│  ┌──────────────────────┐ │  │  evalCell()              │
-│  │   GomokuBoard        │ │  │  rankMoves()             │
-│  │   19×19 cell array   │ │  │  countInLine()           │
-│  │   move history       │ │  └─────────────────────────┘
-│  │   capture counts     │ │
-│  └──────────────────────┘ │
-│  makeMove / undo / redo   │
-│  win / capture detection  │
-│  double-three check       │
-└───────────────────────────┘
+  subgraph App["GomokuApp — SFML Window 1200x820"]
+    SS["StartScreen\nmode · color · opening rule"]
+    EL["Event Loop\n60 FPS · processEvents · update · render"]
+    GM["Game\nrules · validation · win · undo/redo"]
+    BRD["GomokuBoard\n19x19 state · captures · history"]
+    AI["AiEngine\ndepth-1 heuristic · stateless"]
+    UIS["UIState\nimmutable per-frame snapshot"]
+    REN["Renderers x5\nBoard · Panel · BottomBar · Popup · StartScreen"]
+    PAL["Palette\ndark/light color tokens"]
+  end
+
+  Player -->|"mouse clicks"| SS
+  Player -->|"mouse + keyboard"| EL
+  EL -->|"makeMove / undo / redo / reset"| GM
+  GM -->|"placeStone / removeStone"| BRD
+  EL -->|"rankMoves when AI turn"| AI
+  AI -.->|"reads const&"| GM
+  EL -->|"buildUIState each frame"| UIS
+  UIS -->|"read-only each frame"| REN
+  PAL -.->|"color tokens"| REN
+  REN -->|"draws to screen"| Player
 ```
 
 ---
 
-## Directory structure
+## 2. Layer Diagram
 
-```
-42_Gomoku/
-├── include/
-│   ├── app.hpp                     # GomokuApp — main controller
-│   ├── core/
-│   │   ├── board.hpp               # GomokuBoard — raw board state
-│   │   ├── game.hpp                # Game — rules & state machine
-│   │   ├── ai_engine.hpp           # AiEngine — heuristic evaluation
-│   │   └── constants.hpp           # BOARD_SIZE, WIN_LENGTH, etc.
-│   ├── rendering/
-│   │   ├── board_renderer.hpp
-│   │   ├── panel_renderer.hpp
-│   │   ├── bottom_bar_renderer.hpp
-│   │   ├── popup_renderer.hpp
-│   │   └── start_screen.hpp
-│   └── ui/
-│       ├── ui_state.hpp            # UIState — frame snapshot for renderers
-│       ├── palette.hpp             # Palette — color scheme
-│       └── ai_stats.hpp            # AiStatsAccumulator
-├── src/                            # Mirrors include/ structure
-├── tests/
-│   ├── board_test.cpp
-│   └── test_main.cpp
-└── assets/fonts/                   # Roboto
-```
+```mermaid
+graph TD
+  subgraph Rendering["Rendering Layer (read-only)"]
+    BR[BoardRenderer]
+    PR[PanelRenderer]
+    BB[BottomBarRenderer]
+    POP[PopupRenderer]
+    SS[StartScreen]
+  end
 
----
+  subgraph UI["UI / Snapshot Layer"]
+    UIS[UIState\nimmutable frame snapshot]
+    PAL[Palette\ndark/light colors]
+    STATS[AiStatsAccumulator]
+  end
 
-## Class responsibilities
+  subgraph App["Application Layer"]
+    APP[GomokuApp\nevent loop · window · AI scheduling]
+  end
 
-### Core layer
+  subgraph Core["Core Layer (pure logic)"]
+    GM[Game\nrules · validation · win · undo/redo]
+    AIE[AiEngine\nstateless heuristic]
+    BRD[GomokuBoard\n19×19 state · captures · history]
+  end
 
-**`GomokuBoard`** — raw board state only; no rules  
-- 19×19 `Cell` array (`EMPTY` / `BLACK` / `WHITE`)  
-- `placeStone` / `removeStone` / `removeCapturedStone` / `restoreCapturedStone`  
-- `moveHistory` vector for undo support  
-- `blackCaptures` / `whiteCaptures` counters  
+  APP -->|owns| GM
+  APP -->|owns| AIE
+  APP -->|builds each frame| UIS
+  APP -->|owns| PAL
+  APP -->|owns| STATS
 
-**`Game`** — rules engine and game state machine  
-- `makeMove(pos)` → `MoveResult` (success or reason for rejection)  
-- `detectCaptures` / `applyCaptures`  
-- `checkWin` / `checkCaptureWin` / `canBreakByCapture`  
-- `countFreeThreesAt` — double-three prohibition  
-- `undoMove` / `redoMove` with full `MoveRecord` stack  
-- `GameStatus` enum: `PLAYING` / `BLACK_WINS` / `WHITE_WINS` / `DRAW`  
+  GM -->|owns| BRD
+  AIE -->|reads const&| GM
 
-**`AiEngine`** — stateless; no persistent state  
-- `evalCell(board, pos, aiPlayer)` — heuristic score for one position  
-- `rankMoves(game, aiPlayer, topN)` — score all legal moves, return top N  
-- `countInLine` — consecutive own/opponent stones in one direction  
+  UIS -->|consumed by| BR
+  UIS -->|consumed by| PR
+  UIS -->|consumed by| BB
+  UIS -->|consumed by| POP
 
-**`Constants`**
+  PAL -.->|colors| BR
+  PAL -.->|colors| PR
+  PAL -.->|colors| BB
+  PAL -.->|colors| POP
 
-| Constant | Value | Meaning |
-|----------|-------|---------|
-| `BOARD_SIZE` | 19 | Board dimension |
-| `WIN_LENGTH` | 5 | Stones in a row to win |
-| `CAPTURE_WIN` | 10 | Stones captured to win (5 pairs) |
-| `MIN_THREAT_RUN` | 3 | Minimum run length shown as threat overlay |
-
-### Application layer
-
-**`GomokuApp`** — main event loop and orchestrator  
-- `run()` → `processEvents()` → `update()` → `buildUIState()` → `render()`  
-- AI turn: calls `AiEngine::rankMoves()` then `Game::makeMove()`  
-- Builds `UIState` snapshot every frame for the rendering layer  
-- Manages `AppState`: `START_SCREEN` / `PLAYING`  
-
-**`UIState`** — immutable snapshot consumed by all renderers  
-- Cell overlays: last move (yellow), forbidden (red), threat (orange), suggestion (green)  
-- Hover position, capture counts, turn label, warning messages  
-- Active popup type and content  
-- Move history entries, AI stats snapshot  
-
-**`Palette`** — factory for `dark()` / `light()` color schemes  
-- All color decisions are centralized here; renderers hold `const Palette&`  
-
-**`AiStatsAccumulator`** — running statistics over AI moves  
-- `record(ms, depth)` / `snapshot()` / `reset()`  
-- Tracks last / min / max / avg time and depth  
-
-### Rendering layer
-
-All renderers hold `const Font&` and `const Palette&` — no mutable shared state.
-
-| Renderer | Output |
-|----------|--------|
-| `BoardRenderer` | 19×19 grid, stones (with optional move numbers), overlays, hover ghost |
-| `PanelRenderer` | Right sidebar: mode, captures, AI stats, turn indicator, cell info |
-| `BottomBarRenderer` | Bottom strip: overlay legend, keyboard shortcut list |
-| `PopupRenderer` | Modal dialogs: illegal move, endgame notice, game over, rules, history |
-| `StartScreen` | Config screen: mode, human color, opening rule, Start button |
-
----
-
-## Data flow (main loop)
-
-```
-SFML Event
-    │
-    ▼
-GomokuApp::processEvents()
-    │  mouse click → Game::makeMove()
-    │  key press  → undo / redo / toggle
-    │
-    ▼
-GomokuApp::update()                 ← runs only on AI turn
-    │  AiEngine::rankMoves()
-    │  Game::makeMove(bestPos)
-    │  AiStatsAccumulator::record()
-    │
-    ▼
-GomokuApp::buildUIState()           ← rebuilds UIState every frame
-    │  reads Game state
-    │  resolves overlays, labels, popup state
-    │
-    ▼
-GomokuApp::render()
-    │  BoardRenderer::draw*(uiState)
-    │  PanelRenderer::draw(uiState)
-    │  BottomBarRenderer::draw(uiState)
-    │  PopupRenderer::draw(uiState)   ← only if activePopup != NONE
-    ▼
-window.display()
+  style Core fill:#1e3a5f,color:#fff
+  style App fill:#2d5a27,color:#fff
+  style UI fill:#5a4020,color:#fff
+  style Rendering fill:#4a1e5a,color:#fff
 ```
 
 ---
 
-## Key algorithms
+## 3. Class Relationships
 
-### Move validation — double-three detection
+```mermaid
+classDiagram
+  class GomokuBoard {
+    -Cell m_board[19][19]
+    -Player m_currentPlayer
+    -int m_blackCaptures
+    -int m_whiteCaptures
+    -vector~Position~ m_moveHistory
+    +placeStone(pos, player) bool
+    +removeStone(pos) bool
+    +getCell(pos) Cell
+    +addCapture(player, count)
+    +switchPlayer()
+    +getMoveHistory() vector~Position~
+    +getLastMove() optional~Position~
+  }
 
-`Game::countFreeThreesAt(pos, player)`
+  class Game {
+    -GomokuBoard m_board
+    -GameStatus m_status
+    -optional~WinInfo~ m_winInfo
+    -GameMode m_gameMode
+    -OpeningRule m_openingRule
+    -vector~MoveEntry~ m_undoStack
+    -vector~MoveEntry~ m_redoStack
+    -bool m_endgamePending
+    +makeMove(pos) MoveResult
+    +undoMove() bool
+    +redoMove() bool
+    +checkMoveValidity(pos) MoveFailReason
+    +getThreatCells(player) vector~Position~
+    +reset()
+    +getBoard() GomokuBoard&
+    +getStatus() GameStatus
+    +getWinInfo() optional~WinInfo~
+  }
 
-For each of the 4 directions, builds a 7-cell window centered on the candidate position and matches three patterns:
+  class AiEngine {
+    +evalCell(board, pos, player) float
+    +rankMoves(game, player, topN) list~Position~
+  }
 
+  class GomokuApp {
+    -sf::RenderWindow m_window
+    -Game m_game
+    -AiEngine m_aiEngine
+    -UIState m_uiState
+    -Palette m_palette
+    -AiStatsAccumulator m_aiStats
+    -BoardRenderer m_boardRenderer
+    -PanelRenderer m_panelRenderer
+    -BottomBarRenderer m_bottomBar
+    -PopupRenderer m_popupRenderer
+    -StartScreen m_startScreen
+    -AppState m_appState
+    -ActivePopup m_activePopup
+    +run()
+    -processEvents()
+    -update()
+    -buildUIState()
+    -render()
+  }
+
+  class UIState {
+    +vector~CellOverlay~ overlays
+    +optional~Position~ hoverPos
+    +GameMode gameMode
+    +Player currentPlayer
+    +int blackCaptures
+    +int whiteCaptures
+    +bool coachEnabled
+    +bool debugEnabled
+    +ActivePopup activePopup
+    +string popupMessage
+    +optional~CellInfo~ hoveredCellInfo
+    +vector~MoveHistoryEntry~ moveHistory
+    +optional~AiStats~ aiStats
+  }
+
+  class Palette {
+    +sf::Color boardBg
+    +sf::Color gridLine
+    +sf::Color stoneBlack
+    +sf::Color stoneWhite
+    +sf::Color lastMove
+    +sf::Color forbidden
+    +sf::Color threat
+    +sf::Color suggestion
+  }
+
+  GomokuApp "1" *-- "1" Game
+  GomokuApp "1" *-- "1" AiEngine
+  GomokuApp "1" *-- "1" UIState
+  GomokuApp "1" *-- "1" Palette
+  Game "1" *-- "1" GomokuBoard
+  AiEngine ..> Game : reads const&
+  GomokuApp ..> UIState : builds each frame
 ```
-Type 1:  . X X X .      (three consecutive, open both ends)
-Type 2:  . X X . X .    (two + gap + one, open both ends)
-Type 3:  . X . X X .    (one + gap + two, open both ends)
-```
-
-A move is rejected if it creates ≥ 2 free-threes **and** does not simultaneously capture a pair.
-
-### Capture detection
-
-`Game::detectCaptures(pos, player)`
-
-For each of 4 axes, checks both signs for the pattern `own — opp — opp — [candidate]`:
-
-```
-X  O  O  [new stone]  →  capture the two O's
-```
-
-All captured positions are collected, deduplicated, and removed atomically.
-
-### Win detection
-
-`Game::checkWin()` / `checkWinDirection(pos, player, dx, dy)`
-
-Scans the full board; for each own stone, counts consecutive stones in the (+dx,+dy) direction. Returns a `WinInfo` with the start position and length when count ≥ `WIN_LENGTH`.
-
-### Endgame capture rule
-
-`Game::canBreakByCapture()`
-
-When a player aligns 5+ stones, checks if the opponent can immediately remove a pair from that alignment to reduce the run below 5. If so, sets `m_endgamePending` and gives the opponent one extra turn to attempt the capture. Win is only confirmed after that turn passes without a break.
-
-### AI heuristic
-
-`AiEngine::evalCell(board, pos, aiPlayer)`
-
-```
-score = 0
-for direction in [H, V, D↘, D↗]:
-    own = countInLine(pos, direction, aiPlayer)
-    opp = countInLine(pos, direction, opponent)
-    score += own²  × 10.0   (attack weight)
-    score += opp²  × 14.0   (defense weight — slightly higher to prioritize blocking)
-
-center_dist = Chebyshev distance from (9, 9)
-score += max(0, 9 − center_dist) × 1.5
-```
-
-Quadratic weighting means a 4-in-a-row scores far more than two separate 2-in-a-rows, correctly capturing urgency of near-wins.
-
-`AiEngine::rankMoves(game, aiPlayer, topN)` filters out all illegal positions (occupied, double-three) before scoring, then returns the top N by descending score.
 
 ---
 
-## Constants and sizing
+## 4. Per-Frame Game Loop
 
-| Constant | Value |
-|----------|-------|
-| `DEFAULT_CELL_SIZE` | 40 px |
-| `STONE_RADIUS_RATIO` | 0.43 × cell size |
-| `PADDING` | 20 px |
-| `STAR_POINTS` | {3, 9, 15} (0-indexed) |
-| Panel width | 380 px |
-| Bottom bar height | 36 px |
+```mermaid
+sequenceDiagram
+  participant OS as OS / SFML
+  participant App as GomokuApp
+  participant Game
+  participant AI as AiEngine
+  participant UIS as UIState
+  participant Ren as Renderers
+
+  loop 60 FPS
+    OS->>App: poll events (mouse, keyboard, window)
+    App->>App: processEvents()
+    Note over App: translate input to game actions
+
+    alt AI turn (HUMAN_VS_AI mode)
+      App->>AI: rankMoves(game, aiPlayer, topN=1)
+      AI-->>App: best move + score
+      App->>Game: makeMove(bestMove)
+      Game-->>App: MoveResult
+    end
+
+    App->>UIS: buildUIState()
+    Note over UIS: overlays, hover info, popups, move history
+
+    App->>Ren: render(uiState)
+    Ren->>OS: window.display()
+  end
+```
 
 ---
 
-## Build system
+## 5. User Input → Game State Flow
 
-The Makefile auto-detects SFML via `brew --prefix sfml` and generates `.d` dependency files for incremental builds.
+```mermaid
+flowchart TD
+  A([User Action]) --> B{App State?}
 
+  B -->|START_SCREEN| C[StartScreen.handleEvent]
+  C --> D{Start button?}
+  D -->|Yes| E[startGame: set mode, color, rule]
+  D -->|No| F[Update button selection]
+
+  B -->|PLAYING| G{Popup active?}
+  G -->|Yes| H{Key/click event}
+  H -->|Escape / any key| I[Close popup]
+  H -->|Up / Down / Wheel| J[Scroll history]
+
+  G -->|No| K{Event type?}
+
+  K -->|Mouse click| L[screenToBoard coords]
+  L --> M[game.makeMove]
+  M --> N{Valid?}
+  N -->|No| O[Show ILLEGAL_MOVE popup]
+  N -->|Yes| P[Update board + captures]
+  P --> Q{Game over?}
+  Q -->|Yes| R[Show GAME_OVER popup]
+  Q -->|Endgame pending| S[Show ENDGAME_CAPTURE popup]
+  Q -->|No| T[Switch player]
+
+  K -->|Mouse move| U[Update hoverPos]
+  U --> V{Over board cell?}
+  V -->|Yes| W[Set m_hoverPos\nbuildCellInfo if coach on]
+  V -->|No| X[Clear hoverPos]
+
+  K -->|Key press| Y{Key?}
+  Y -->|Z Undo| Z1[game.undoMove]
+  Y -->|A Redo| Z2[game.redoMove]
+  Y -->|C| Z3[Toggle coach mode]
+  Y -->|D| Z4[Toggle debug overlay]
+  Y -->|P| Z5[Toggle dark/light theme]
+  Y -->|H| Z6[Show HISTORY popup]
+  Y -->|I| Z7[Show RULES popup]
+  Y -->|R| Z8[Reset → START_SCREEN]
+  Y -->|Q| Z9[Quit app]
 ```
-src/**/*.cpp  →  obj/**/*.o  →  bin/Gomoku
-                 ↑ also generates obj/**/*.d (header deps)
+
+---
+
+## 6. Move Validation (makeMove internals)
+
+```mermaid
+flowchart TD
+  Start([makeMove pos]) --> OOB{Out of bounds?}
+  OOB -->|Yes| E1[return FAIL: OUT_OF_BOUNDS]
+  OOB -->|No| OCC{Cell occupied?}
+  OCC -->|Yes| E2[return FAIL: OCCUPIED]
+  OCC -->|No| DT{Double-three\ncheck}
+
+  DT --> DTP[Place stone tentatively]
+  DTP --> DTC[Count free-threes at pos]
+  DTC --> DT2{≥2 free-threes\nand no capture?}
+  DT2 -->|Yes| DTE[Remove tentative stone]
+  DTE --> E3[return FAIL: DOUBLE_THREE]
+  DT2 -->|No| Place[Place stone permanently]
+
+  Place --> Cap[Detect captures\nopponent pairs flanked by own]
+  Cap --> Cap2{Captures found?}
+  Cap2 -->|Yes| RemPair[Remove captured stones\nincrement capture count]
+  Cap2 -->|No| WinCap
+
+  RemPair --> WinCap{10 pairs captured?}
+  WinCap -->|Yes| CW[CAPTURE_WIN\nset status]
+  CW --> Done
+
+  WinCap -->|No| Win5{5+ in a row?}
+  Win5 -->|No| Draw{Board full?}
+  Win5 -->|Yes| EndgCheck{Opponent can\nbreak by capture?}
+
+  EndgCheck -->|Yes| Endg[Set endgamePending\nopponent gets one move]
+  EndgCheck -->|No| AlignWin[WIN_BY_ALIGNMENT\nset status]
+  Endg --> SwitchP
+  AlignWin --> Done
+
+  Draw -->|Yes| DrawEnd[DRAW status]
+  Draw -->|No| SwitchP[Switch player]
+
+  SwitchP --> Done([return MoveResult: success])
+  DrawEnd --> Done
 ```
 
-Test build links all core objects (excluding `main.cpp`) with `tests/*.cpp` and `libgtest`.
+---
+
+## 7. Game State Machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> StartScreen : app launch
+
+  StartScreen --> Playing : Start button clicked\n(StartConfig applied)
+
+  state Playing {
+    [*] --> BlackTurn
+    BlackTurn --> WhiteTurn : valid move (black)
+    WhiteTurn --> BlackTurn : valid move (white)
+    BlackTurn --> BlackTurn : illegal move (popup shown)
+    WhiteTurn --> WhiteTurn : illegal move (popup shown)
+    BlackTurn --> EndgamePending : black aligns 5\nwhite can capture
+    WhiteTurn --> EndgamePending : white aligns 5\nblack can capture
+    EndgamePending --> GameOver : capture attempt fails / no capture
+    EndgamePending --> GameOver : successful break by capture
+    BlackTurn --> GameOver : alignment or 10 captures
+    WhiteTurn --> GameOver : alignment or 10 captures
+  }
+
+  GameOver --> StartScreen : R key (restart)
+  Playing --> StartScreen : R key (restart)
+  StartScreen --> [*] : Q key / window close
+  Playing --> [*] : Q key / window close
+```
+
+---
+
+## 8. UIState Build Pipeline
+
+```mermaid
+flowchart LR
+  subgraph Sources["Data Sources (Game state)"]
+    G1[game.getStatus]
+    G2[game.getBoard]
+    G3[game.getWinInfo]
+    G4[m_hoverPos]
+    G5[m_coachEnabled\nm_debugEnabled]
+    G6[m_aiStats]
+    G7[m_activePopup]
+  end
+
+  subgraph Build["buildUIState()"]
+    B1[Copy game metadata\nmode, rule, player, captures]
+    B2[Add LAST_MOVE overlay]
+    B3{Coach\nenabled?}
+    B4[Add THREAT overlays]
+    B5[Add FORBIDDEN overlays]
+    B6[Add COACH_SUGGESTION overlays]
+    B7{Hovering\n+ coach on?}
+    B8[buildCellInfo\ncoord, legal?, aiScore]
+    B9[Build MoveHistoryEntries]
+    B10[Set activePopup + message]
+  end
+
+  subgraph Consumers["Renderers (read-only)"]
+    R1[BoardRenderer\ngrid, stones, overlays, hover]
+    R2[PanelRenderer\nmode, captures, AI stats, turn]
+    R3[BottomBarRenderer\nlegend + shortcuts]
+    R4[PopupRenderer\nillegal / endgame / gameover\nrules / history]
+  end
+
+  Sources --> Build
+  B1 --> B2 --> B3
+  B3 -->|Yes| B4 --> B5 --> B6 --> B7
+  B3 -->|No| B7
+  B7 -->|Yes| B8 --> B9
+  B7 -->|No| B9
+  B9 --> B10
+
+  Build --> R1
+  Build --> R2
+  Build --> R3
+  Build --> R4
+```
+
+---
+
+## 9. Rendering Layout
+
+```mermaid
+graph TD
+  subgraph Window["SFML Window — 1200 × 820 px"]
+    subgraph Board["Board area — 760 × 760 px"]
+      Grid[Grid 19×19\n40 px cell size]
+      Stones[Stones\nblack / white circles]
+      Overlays[Overlays\nlast-move · forbidden · threat · suggestion]
+      Hover[Hover ghost\nsemi-transparent stone]
+    end
+    subgraph Panel["Right panel — 390 px wide (x=810)"]
+      Title[Gomoku title]
+      ModeInfo[Game mode + opening rule]
+      Captures[Capture counts B / W]
+      AIStats[AI stats table\nms · depth]
+      TurnBtn[Turn indicator]
+      Warning[Endgame warning box]
+      CellInfo[Hovered cell info\n coord · legal · score]
+    end
+    subgraph BottomBar["Bottom bar — 36 px (y=784)"]
+      Legend[Ring legend\nlast · forbidden · threat · suggestion]
+      Shortcuts[Keyboard shortcut strip]
+    end
+  end
+
+  style Board fill:#1a3a1a,color:#ccc
+  style Panel fill:#1a1a3a,color:#ccc
+  style BottomBar fill:#2a2a2a,color:#ccc
+```
