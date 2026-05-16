@@ -1,23 +1,26 @@
 #include "app.hpp"
+
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <ctime>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <vector>
 
-static constexpr const char* COL_LABELS      = "ABCDEFGHIJKLMNOPQRS";
-static constexpr const char* ENDGAME_MSG     =
-    "Player aligned five stones — opponent may still break the line by capture.";
+static constexpr const char* COL_LABELS = "ABCDEFGHIJKLMNOPQRS";
+static constexpr const char* ENDGAME_MSG = "Player aligned five stones — opponent may still break the line by capture.";
 
 GomokuApp::GomokuApp()
-    : m_window(sf::VideoMode({WINDOW_W, WINDOW_H}), WINDOW_TITLE)
-    , m_palette(Palette::dark())
-    , m_boardRenderer(m_palette)
-    , m_panelRenderer(m_font, m_palette)
-    , m_bottomBar(m_font, m_palette)
-    , m_popupRenderer(m_font, m_palette)
-    , m_startScreen(m_font, m_palette) {
+    : m_window(sf::VideoMode({WINDOW_W, WINDOW_H}), WINDOW_TITLE),
+      m_palette(Palette::dark()),
+      m_boardRenderer(m_palette),
+      m_panelRenderer(m_font, m_palette),
+      m_bottomBar(m_font, m_palette),
+      m_popupRenderer(m_font, m_palette),
+      m_startScreen(m_font, m_palette) {
     m_window.setFramerateLimit(FRAMERATE);
     loadFont();
     m_boardRenderer.setBoardOffset(BOARD_OFFSET_X, BOARD_OFFSET_Y);
@@ -33,8 +36,33 @@ void GomokuApp::run() {
 }
 
 void GomokuApp::loadFont() {
-    if (!m_font.openFromFile(FONT_PATH))
-        std::cerr << "Warning: Could not load font\n";
+    if (!m_font.openFromFile(FONT_PATH)) std::cerr << "Warning: Could not load font\n";
+
+    std::vector<std::string> emojiPaths = {
+        "assets/fonts/NotoEmoji-Regular.ttf",
+        "assets/fonts/NotoEmoji[wght].ttf",
+    };
+    if (const char* home = std::getenv("HOME")) {
+        emojiPaths.push_back(std::string(home) + "/Library/Fonts/NotoEmoji[wght].ttf");
+        emojiPaths.push_back(std::string(home) + "/Library/Fonts/NotoEmoji-Regular.ttf");
+        emojiPaths.push_back(std::string(home) + "/Library/Fonts/Noto Emoji.ttf");
+    }
+    bool emojiLoaded = false;
+    for (const auto& path : emojiPaths) {
+        if (std::filesystem::exists(path) && m_emojiFont.openFromFile(path)) {
+            emojiLoaded = true;
+            break;
+        }
+    }
+    if (!emojiLoaded) {
+        std::cerr << "Info: Emoji font not found. Install with: "
+                     "brew install --cask font-noto-emoji\n";
+        return;
+    }
+    m_panelRenderer.setEmojiFont(m_emojiFont);
+    m_bottomBar.setEmojiFont(m_emojiFont);
+    m_popupRenderer.setEmojiFont(m_emojiFont);
+    m_startScreen.setEmojiFont(m_emojiFont);
 }
 
 void GomokuApp::processEvents() {
@@ -52,14 +80,12 @@ void GomokuApp::processEvents() {
                 w = static_cast<unsigned>(h * ASPECT_RATIO);
             else if (ratio < ASPECT_RATIO - 0.01f)
                 h = static_cast<unsigned>(w / ASPECT_RATIO);
-            if (w != re->size.x || h != re->size.y)
-                m_window.setSize({w, h});
+            if (w != re->size.x || h != re->size.y) m_window.setSize({w, h});
         }
 
         if (m_appState == AppState::START_SCREEN) {
             m_startScreen.handleEvent(*event, m_window);
-            if (m_startScreen.isStartRequested())
-                startGame(m_startScreen.getConfig());
+            if (m_startScreen.isStartRequested()) startGame(m_startScreen.getConfig());
             continue;
         }
 
@@ -75,8 +101,7 @@ void GomokuApp::processEvents() {
                     m_popupMessage.clear();
                 }
             } else if (const auto* ws = event->getIf<sf::Event::MouseWheelScrolled>()) {
-                if (isHistory)
-                    m_historyScrollOffset -= static_cast<int>(ws->delta);
+                if (isHistory) m_historyScrollOffset -= static_cast<int>(ws->delta);
             } else if (event->is<sf::Event::MouseButtonPressed>()) {
                 m_activePopup = UIState::ActivePopup::NONE;
                 m_popupMessage.clear();
@@ -85,15 +110,12 @@ void GomokuApp::processEvents() {
         }
 
         if (const auto* mp = event->getIf<sf::Event::MouseButtonPressed>()) {
-            if (mp->button == sf::Mouse::Button::Left)
-                handleMouseClick(mp->position);
+            if (mp->button == sf::Mouse::Button::Left) handleMouseClick(mp->position);
         }
 
-        if (const auto* mm = event->getIf<sf::Event::MouseMoved>())
-            handleMouseMove(mm->position);
+        if (const auto* mm = event->getIf<sf::Event::MouseMoved>()) handleMouseMove(mm->position);
 
-        if (const auto* kp = event->getIf<sf::Event::KeyPressed>())
-            handleKeyPress(kp->code);
+        if (const auto* kp = event->getIf<sf::Event::KeyPressed>()) handleKeyPress(kp->code);
     }
 }
 
@@ -107,13 +129,13 @@ void GomokuApp::handleMouseClick(sf::Vector2i mousePos) {
     MoveResult result = m_game.makeMove(boardPos);
 
     if (!result.success) {
-        m_activePopup  = UIState::ActivePopup::ILLEGAL_MOVE;
+        m_activePopup = UIState::ActivePopup::ILLEGAL_MOVE;
         m_popupMessage = failReasonStr(result.failReason);
     } else if (m_game.isGameOver()) {
-        m_activePopup  = UIState::ActivePopup::GAME_OVER;
+        m_activePopup = UIState::ActivePopup::GAME_OVER;
         m_popupMessage = buildGameOverMessage();
     } else if (result.endgameCaptureActive) {
-        m_activePopup  = UIState::ActivePopup::ENDGAME_CAPTURE;
+        m_activePopup = UIState::ActivePopup::ENDGAME_CAPTURE;
         m_popupMessage = ENDGAME_MSG;
     }
 }
@@ -145,18 +167,16 @@ void GomokuApp::handleKeyPress(sf::Keyboard::Key key) {
             break;
         case sf::Keyboard::Key::Z:
             m_game.undoMove();
-            if (m_game.getGameMode() == GameMode::HUMAN_VS_AI)
-                m_game.undoMove();
+            if (m_game.getGameMode() == GameMode::HUMAN_VS_AI) m_game.undoMove();
             m_activePopup = UIState::ActivePopup::NONE;
             break;
         case sf::Keyboard::Key::A:
             m_game.redoMove();
-            if (m_game.getGameMode() == GameMode::HUMAN_VS_AI)
-                m_game.redoMove();
+            if (m_game.getGameMode() == GameMode::HUMAN_VS_AI) m_game.redoMove();
             m_activePopup = UIState::ActivePopup::NONE;
             break;
         case sf::Keyboard::Key::P:
-            m_isDark  = !m_isDark;
+            m_isDark = !m_isDark;
             m_palette = m_isDark ? Palette::dark() : Palette::light();
             break;
         case sf::Keyboard::Key::I:
@@ -179,8 +199,8 @@ void GomokuApp::startGame(const StartConfig& cfg) {
     m_aiStats.reset();
     m_coachEnabled = false;
     m_debugEnabled = false;
-    m_hoverPos     = std::nullopt;
-    m_activePopup  = UIState::ActivePopup::NONE;
+    m_hoverPos = std::nullopt;
+    m_activePopup = UIState::ActivePopup::NONE;
     m_popupMessage.clear();
     m_appState = AppState::PLAYING;
 }
@@ -210,10 +230,10 @@ void GomokuApp::update() {
     m_aiStats.record(ms, 1);
 
     if (m_game.isGameOver()) {
-        m_activePopup  = UIState::ActivePopup::GAME_OVER;
+        m_activePopup = UIState::ActivePopup::GAME_OVER;
         m_popupMessage = buildGameOverMessage();
     } else if (result.endgameCaptureActive) {
-        m_activePopup  = UIState::ActivePopup::ENDGAME_CAPTURE;
+        m_activePopup = UIState::ActivePopup::ENDGAME_CAPTURE;
         m_popupMessage = ENDGAME_MSG;
     }
 }
@@ -222,8 +242,7 @@ void GomokuApp::buildUIState() {
     m_uiState = UIState{};
     const GomokuBoard& board = m_game.getBoard();
 
-    if (auto last = board.getLastMove())
-        m_uiState.overlays.push_back({*last, UIState::OverlayKind::LAST_MOVE});
+    if (auto last = board.getLastMove()) m_uiState.overlays.push_back({*last, UIState::OverlayKind::LAST_MOVE});
 
     // Coach mode: threat, forbidden, and suggestion overlays
     if (m_coachEnabled && !m_game.isGameOver()) {
@@ -235,8 +254,7 @@ void GomokuApp::buildUIState() {
         for (int y = 0; y < GomokuBoard::BOARD_SIZE; ++y) {
             for (int x = 0; x < GomokuBoard::BOARD_SIZE; ++x) {
                 Position p{x, y};
-                if (board.getCell(p) == Cell::EMPTY &&
-                    m_game.checkMoveValidity(p) == MoveFailReason::DOUBLE_THREE)
+                if (board.getCell(p) == Cell::EMPTY && m_game.checkMoveValidity(p) == MoveFailReason::DOUBLE_THREE)
                     m_uiState.overlays.push_back({p, UIState::OverlayKind::FORBIDDEN});
             }
         }
@@ -247,12 +265,12 @@ void GomokuApp::buildUIState() {
             m_uiState.overlays.push_back({pos, UIState::OverlayKind::COACH_SUGGESTION});
     }
 
-    m_uiState.hoverPos      = m_hoverPos;
-    m_uiState.gameMode      = m_game.getGameMode();
-    m_uiState.openingRule   = m_game.getOpeningRule();
-    m_uiState.humanColor    = m_humanColor;
-    m_uiState.coachEnabled  = m_coachEnabled;
-    m_uiState.debugEnabled  = m_debugEnabled;
+    m_uiState.hoverPos = m_hoverPos;
+    m_uiState.gameMode = m_game.getGameMode();
+    m_uiState.openingRule = m_game.getOpeningRule();
+    m_uiState.humanColor = m_humanColor;
+    m_uiState.coachEnabled = m_coachEnabled;
+    m_uiState.debugEnabled = m_debugEnabled;
     m_uiState.currentPlayer = m_game.getCurrentPlayer();
     m_uiState.blackCaptures = board.getBlackCaptures();
     m_uiState.whiteCaptures = board.getWhiteCaptures();
@@ -260,14 +278,39 @@ void GomokuApp::buildUIState() {
     if (m_game.getGameMode() == GameMode::HUMAN_VS_AI && m_aiStats.snapshot().lastMs > 0.f)
         m_uiState.aiStats = m_aiStats.snapshot();
 
+    // Debug data: heatmap + top candidates (always when debug on), search trace (HvAI only)
+    if (m_debugEnabled && !m_game.isGameOver()) {
+        Player debugPlayer = m_game.getCurrentPlayer();
+
+        m_uiState.heatMap.assign(GomokuBoard::BOARD_SIZE * GomokuBoard::BOARD_SIZE, -1.f);
+        for (int dy = 0; dy < GomokuBoard::BOARD_SIZE; ++dy) {
+            for (int dx = 0; dx < GomokuBoard::BOARD_SIZE; ++dx) {
+                Position p{dx, dy};
+                if (board.getCell(p) == Cell::EMPTY)
+                    m_uiState.heatMap[dy * GomokuBoard::BOARD_SIZE + dx] = m_aiEngine.evalCell(board, p, debugPlayer);
+            }
+        }
+
+        m_uiState.topCandidates = m_aiEngine.rankMoves(m_game, debugPlayer, 5);
+
+        if (m_game.getGameMode() == GameMode::HUMAN_VS_AI) {
+            UIState::SearchTrace trace;
+            trace.nodesEvaluated = static_cast<int>(
+                std::count_if(m_uiState.heatMap.begin(), m_uiState.heatMap.end(), [](float s) { return s >= 0.f; }));
+            trace.cutoffs = 0;
+            trace.branchFactor = 0.f;
+            if (!m_uiState.topCandidates.empty()) trace.pv.push_back(m_uiState.topCandidates[0].first);
+            m_uiState.searchTrace = std::move(trace);
+        }
+    }
+
     m_uiState.isGameOver = m_game.isGameOver();
-    m_uiState.turnLabel  = buildTurnLabel();
+    m_uiState.turnLabel = buildTurnLabel();
 
     if (m_activePopup == UIState::ActivePopup::ENDGAME_CAPTURE)
         m_uiState.warningMessage = "Endgame capture rule activated!";
 
-    if (m_coachEnabled && m_hoverPos.has_value())
-        m_uiState.hoveredCellInfo = buildCellInfo(*m_hoverPos);
+    if (m_coachEnabled && m_hoverPos.has_value()) m_uiState.hoveredCellInfo = buildCellInfo(*m_hoverPos);
 
     // Build move history entries for the History popup
     {
@@ -297,22 +340,19 @@ void GomokuApp::buildUIState() {
             coord += std::to_string(e.pos.y + 1);
 
             std::string event;
-            if (e.capturedCount > 0)
-                event = "captures " + std::to_string(e.capturedCount);
+            if (e.capturedCount > 0) event = "captures " + std::to_string(e.capturedCount);
 
-            m_uiState.moveHistory.push_back({
-                e.moveNumber, oss.str(), playerLabel,
-                isBlack ? "Black" : "White",
-                coord, event
-            });
+            m_uiState.moveHistory.push_back(
+                {e.moveNumber, oss.str(), playerLabel, isBlack ? "Black" : "White", coord, event});
         }
         // Clamp scroll offset
-        const int maxOffset = std::max(0, static_cast<int>(m_uiState.moveHistory.size()) - PopupRenderer::HISTORY_VISIBLE_ROWS);
+        const int maxOffset =
+            std::max(0, static_cast<int>(m_uiState.moveHistory.size()) - PopupRenderer::HISTORY_VISIBLE_ROWS);
         m_historyScrollOffset = std::max(0, std::min(m_historyScrollOffset, maxOffset));
         m_uiState.historyScrollOffset = m_historyScrollOffset;
     }
 
-    m_uiState.activePopup  = m_activePopup;
+    m_uiState.activePopup = m_activePopup;
     m_uiState.popupMessage = m_popupMessage;
 }
 
@@ -321,7 +361,7 @@ UIState::CellInfo GomokuApp::buildCellInfo(Position pos) const {
     coord += std::to_string(pos.y + 1);
 
     auto reason = m_game.checkMoveValidity(pos);
-    bool legal  = (reason == MoveFailReason::NONE);
+    bool legal = (reason == MoveFailReason::NONE);
 
     float score = m_aiEngine.evalCell(m_game.getBoard(), pos, m_game.getCurrentPlayer());
 
@@ -334,18 +374,21 @@ std::string GomokuApp::buildTurnLabel() const {
         return std::string(m_game.getStatus() == GameStatus::BLACK_WINS ? "Black" : "White") + " wins!";
     }
     const bool isBlack = m_game.getCurrentPlayer() == Player::BLACK;
-    if (m_game.getGameMode() == GameMode::HUMAN_VS_HUMAN)
-        return isBlack ? "Player 1 (Black)" : "Player 2 (White)";
+    if (m_game.getGameMode() == GameMode::HUMAN_VS_HUMAN) return isBlack ? "Player 1 (Black)" : "Player 2 (White)";
     const bool isAiTurn = (m_game.getCurrentPlayer() != m_humanColor);
     return std::string(isAiTurn ? "AI" : "Human") + (isBlack ? " (Black)" : " (White)");
 }
 
 std::string GomokuApp::failReasonStr(MoveFailReason r) const {
     switch (r) {
-        case MoveFailReason::OCCUPIED:      return "That cell is already occupied.";
-        case MoveFailReason::OUT_OF_BOUNDS: return "Move is outside the board.";
-        case MoveFailReason::DOUBLE_THREE:  return "Forbidden: double-three.";
-        default:                            return "Illegal move.";
+        case MoveFailReason::OCCUPIED:
+            return "That cell is already occupied.";
+        case MoveFailReason::OUT_OF_BOUNDS:
+            return "Move is outside the board.";
+        case MoveFailReason::DOUBLE_THREE:
+            return "Forbidden: double-three.";
+        default:
+            return "Illegal move.";
     }
 }
 
@@ -365,6 +408,8 @@ void GomokuApp::render() {
     } else {
         m_boardRenderer.drawBoard(m_window, m_font);
         m_boardRenderer.drawStones(m_window, m_game.getBoard(), m_font, m_coachEnabled);
+        if (m_uiState.debugEnabled && !m_uiState.heatMap.empty())
+            m_boardRenderer.drawDebugHeatmap(m_window, m_uiState, m_font);
         m_boardRenderer.drawOverlays(m_window, m_uiState);
         m_boardRenderer.drawHover(m_window, m_uiState);
         m_panelRenderer.draw(m_window, m_uiState);
