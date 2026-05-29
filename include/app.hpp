@@ -74,6 +74,8 @@ private:
     // m_palette must be declared before renderers (they hold a const ref to it)
     Palette m_palette;
     bool m_isDark = true;
+    bool m_isRainbow = false;
+    sf::Clock m_rainbowClock;
 
     // ── Renderers ─────────────────────────────────────────────────────────────
     BoardRenderer m_boardRenderer;

@@ -176,8 +176,16 @@ void GomokuApp::handleKeyPress(sf::Keyboard::Key key) {
             m_activePopup = UIState::ActivePopup::NONE;
             break;
         case sf::Keyboard::Key::P:
+            m_isRainbow = false;
             m_isDark = !m_isDark;
             m_palette = m_isDark ? Palette::dark() : Palette::light();
+            break;
+        case sf::Keyboard::Key::Enter:
+            m_isRainbow = !m_isRainbow;
+            if (m_isRainbow)
+                m_rainbowClock.restart();
+            else
+                m_palette = m_isDark ? Palette::dark() : Palette::light();
             break;
         case sf::Keyboard::Key::I:
             m_activePopup = UIState::ActivePopup::RULES;
@@ -401,6 +409,7 @@ std::string GomokuApp::buildGameOverMessage() const {
 }
 
 void GomokuApp::render() {
+    if (m_isRainbow) m_palette = Palette::rainbow(m_rainbowClock.getElapsedTime().asSeconds());
     m_window.clear(m_palette.boardBackground);
 
     if (m_appState == AppState::START_SCREEN) {

@@ -3,4 +3,10 @@ bin/
 obj/
 tests/bin/
 tests/obj/
+.claude/
+.opencode/
+.vscode/
+AGENTS.md
+CLAUDE.md
+.env
 
