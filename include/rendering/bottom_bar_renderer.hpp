@@ -20,7 +20,8 @@ private:
     const Palette& m_palette;
 
     static constexpr const char* SHORTCUTS_TEXT =
-        "R Restart  |  Q Quit  |  Z Undo  |  A Redo  |  C Coach  |  D Debug  |  I Rules  |  H History  |  P Theme";
+        "R Restart  |  Q Quit  |  Z Undo  |  A Redo  |  C Coach  |  D Debug  |  I Rules  |  H History  |  P Theme  |  "
+        "K Meow!";
 
     static constexpr float RING_RADIUS = 7.f;
     static constexpr unsigned int TEXT_SIZE = 13u;

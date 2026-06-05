@@ -3,6 +3,7 @@
 #include <SFML/Graphics.hpp>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "core/ai_engine.hpp"
 #include "core/game.hpp"
@@ -75,7 +76,28 @@ private:
     Palette m_palette;
     bool m_isDark = true;
     bool m_isRainbow = false;
+    bool m_isCatMode = false;
+    bool m_isDogMode = false;
     sf::Clock m_rainbowClock;
+
+    // Cat mode: decorative floating cats
+    struct FloatingCat {
+        sf::Vector2f pos;
+        sf::Vector2f vel;
+        float size;
+        float angle;
+        float angularVel;
+        int textureIdx;  // index into m_catDecoTextures
+    };
+    std::vector<FloatingCat> m_floatingCats;
+    std::vector<FloatingCat> m_floatingDogs;
+
+    // Cat textures
+    void loadCatTextures();
+    sf::Texture m_catBlackTex;
+    sf::Texture m_catWhiteTex;
+    std::vector<sf::Texture> m_catDecoTextures;  // decoration cats (pink, purple, pastel)
+    bool m_catTexturesLoaded = false;
 
     // ── Renderers ─────────────────────────────────────────────────────────────
     BoardRenderer m_boardRenderer;

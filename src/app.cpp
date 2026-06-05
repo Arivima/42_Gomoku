@@ -23,6 +23,7 @@ GomokuApp::GomokuApp()
       m_startScreen(m_font, m_palette) {
     m_window.setFramerateLimit(FRAMERATE);
     loadFont();
+    loadCatTextures();
     m_boardRenderer.setBoardOffset(BOARD_OFFSET_X, BOARD_OFFSET_Y);
 }
 
@@ -32,6 +33,26 @@ void GomokuApp::run() {
         update();
         buildUIState();
         render();
+    }
+}
+
+void GomokuApp::loadCatTextures() {
+    static const char* DECO_PATHS[] = {
+        "assets/images/cat_pink.png",
+        "assets/images/cat_purple.png",
+        "assets/images/cat_pastel.png",
+    };
+    bool ok = true;
+    if (!m_catBlackTex.loadFromFile("assets/images/cat_black.png")) ok = false;
+    if (!m_catWhiteTex.loadFromFile("assets/images/cat_white.png")) ok = false;
+    m_catDecoTextures.clear();
+    for (const char* p : DECO_PATHS) {
+        sf::Texture t;
+        if (t.loadFromFile(p)) m_catDecoTextures.push_back(std::move(t));
+    }
+    m_catTexturesLoaded = ok;
+    if (m_catTexturesLoaded) {
+        m_boardRenderer.setCatTextures(&m_catBlackTex, &m_catWhiteTex);
     }
 }
 
@@ -162,6 +183,57 @@ void GomokuApp::handleKeyPress(sf::Keyboard::Key key) {
         case sf::Keyboard::Key::C:
             m_coachEnabled = !m_coachEnabled;
             break;
+        case sf::Keyboard::Key::K:
+            m_isCatMode = !m_isCatMode;
+            if (m_isCatMode) {
+                m_isRainbow = false;
+                m_isDogMode = false;
+                m_floatingDogs.clear();
+                m_palette = Palette::cat();
+                // Spawn floating cats
+                m_floatingCats.clear();
+                std::srand(static_cast<unsigned>(std::time(nullptr)));
+                const int decoCount = m_catDecoTextures.empty() ? 0 : static_cast<int>(m_catDecoTextures.size());
+                for (int i = 0; i < 20; ++i) {
+                    FloatingCat fc;
+                    fc.pos = {static_cast<float>(std::rand() % WINDOW_W), static_cast<float>(std::rand() % WINDOW_H)};
+                    fc.vel = {(std::rand() % 100 - 50) / 30.f, (std::rand() % 100 - 50) / 30.f};
+                    fc.size = 40.f + std::rand() % 50;
+                    fc.angle = static_cast<float>(std::rand() % 360);
+                    fc.angularVel = (std::rand() % 20 - 10) / 10.f;
+                    fc.textureIdx = (decoCount > 0) ? (std::rand() % decoCount) : -1;
+                    m_floatingCats.push_back(fc);
+                }
+            } else {
+                m_palette = m_isDark ? Palette::dark() : Palette::light();
+                m_floatingCats.clear();
+            }
+            break;
+        case sf::Keyboard::Key::G:
+            m_isDogMode = !m_isDogMode;
+            if (m_isDogMode) {
+                m_isRainbow = false;
+                m_isCatMode = false;
+                m_floatingCats.clear();
+                m_palette = Palette::dog();
+                // Spawn floating dogs (primitive fallback, textureIdx=-1)
+                m_floatingDogs.clear();
+                std::srand(static_cast<unsigned>(std::time(nullptr)));
+                for (int i = 0; i < 20; ++i) {
+                    FloatingCat fd;
+                    fd.pos = {static_cast<float>(std::rand() % WINDOW_W), static_cast<float>(std::rand() % WINDOW_H)};
+                    fd.vel = {(std::rand() % 100 - 50) / 30.f, (std::rand() % 100 - 50) / 30.f};
+                    fd.size = 40.f + std::rand() % 50;
+                    fd.angle = static_cast<float>(std::rand() % 360);
+                    fd.angularVel = (std::rand() % 20 - 10) / 10.f;
+                    fd.textureIdx = -1;
+                    m_floatingDogs.push_back(fd);
+                }
+            } else {
+                m_palette = m_isDark ? Palette::dark() : Palette::light();
+                m_floatingDogs.clear();
+            }
+            break;
         case sf::Keyboard::Key::D:
             m_debugEnabled = !m_debugEnabled;
             break;
@@ -279,6 +351,8 @@ void GomokuApp::buildUIState() {
     m_uiState.humanColor = m_humanColor;
     m_uiState.coachEnabled = m_coachEnabled;
     m_uiState.debugEnabled = m_debugEnabled;
+    m_uiState.catMode = m_isCatMode;
+    m_uiState.dogMode = m_isDogMode;
     m_uiState.currentPlayer = m_game.getCurrentPlayer();
     m_uiState.blackCaptures = board.getBlackCaptures();
     m_uiState.whiteCaptures = board.getWhiteCaptures();
@@ -416,7 +490,8 @@ void GomokuApp::render() {
         m_startScreen.draw(m_window);
     } else {
         m_boardRenderer.drawBoard(m_window, m_font);
-        m_boardRenderer.drawStones(m_window, m_game.getBoard(), m_font, m_coachEnabled);
+        m_boardRenderer.drawStones(m_window, m_game.getBoard(), m_font, m_coachEnabled, m_uiState.catMode,
+                                   m_uiState.dogMode, m_emojiFont.getInfo().family.empty() ? nullptr : &m_emojiFont);
         if (m_uiState.debugEnabled && !m_uiState.heatMap.empty())
             m_boardRenderer.drawDebugHeatmap(m_window, m_uiState, m_font);
         m_boardRenderer.drawOverlays(m_window, m_uiState);
@@ -424,6 +499,73 @@ void GomokuApp::render() {
         m_panelRenderer.draw(m_window, m_uiState);
         m_bottomBar.draw(m_window);
         m_popupRenderer.draw(m_window, m_uiState);
+
+        // Cat mode: draw + animate floating cats
+        if (m_isCatMode) {
+            for (auto& fc : m_floatingCats) {
+                fc.pos += fc.vel;
+                fc.angle += fc.angularVel;
+                if (fc.pos.x < -80.f) fc.pos.x = static_cast<float>(WINDOW_W) + 80.f;
+                if (fc.pos.x > static_cast<float>(WINDOW_W) + 80.f) fc.pos.x = -80.f;
+                if (fc.pos.y < -80.f) fc.pos.y = static_cast<float>(WINDOW_H) + 80.f;
+                if (fc.pos.y > static_cast<float>(WINDOW_H) + 80.f) fc.pos.y = -80.f;
+
+                if (fc.textureIdx >= 0 && fc.textureIdx < static_cast<int>(m_catDecoTextures.size())) {
+                    // Draw sprite
+                    sf::Sprite sprite(m_catDecoTextures[fc.textureIdx]);
+                    auto ts = m_catDecoTextures[fc.textureIdx].getSize();
+                    float scale = fc.size / static_cast<float>(std::max(ts.x, ts.y));
+                    sprite.setScale({scale, scale});
+                    sprite.setOrigin({ts.x / 2.f, ts.y / 2.f});
+                    sprite.setPosition(fc.pos);
+                    sprite.setRotation(sf::degrees(fc.angle));
+                    sprite.setColor(sf::Color(255, 255, 255, 180));
+                    m_window.draw(sprite);
+                } else {
+                    // Fallback: draw primitive cat shape floating
+                    // (reuse BoardRenderer logic via a simple circle + ears drawn here)
+                    const float r = fc.size * 0.4f;
+                    sf::CircleShape head(r);
+                    head.setOrigin({r, r});
+                    head.setPosition(fc.pos);
+                    head.setFillColor(sf::Color(255, 20, 147, 180));
+                    m_window.draw(head);
+                }
+            }
+        }
+
+        // Dog mode: draw + animate floating dogs (primitive)
+        if (m_isDogMode) {
+            for (auto& fd : m_floatingDogs) {
+                fd.pos += fd.vel;
+                fd.angle += fd.angularVel;
+                if (fd.pos.x < -80.f) fd.pos.x = static_cast<float>(WINDOW_W) + 80.f;
+                if (fd.pos.x > static_cast<float>(WINDOW_W) + 80.f) fd.pos.x = -80.f;
+                if (fd.pos.y < -80.f) fd.pos.y = static_cast<float>(WINDOW_H) + 80.f;
+                if (fd.pos.y > static_cast<float>(WINDOW_H) + 80.f) fd.pos.y = -80.f;
+
+                // Primitive floating dog: round head + floppy ears
+                const float r = fd.size * 0.4f;
+                // Body (head)
+                sf::CircleShape head(r);
+                head.setOrigin({r, r});
+                head.setPosition(fd.pos);
+                head.setFillColor(sf::Color(100, 70, 160, 180));
+                m_window.draw(head);
+                // Left floppy ear (rectangle)
+                sf::RectangleShape earL({r * 0.55f, r * 0.9f});
+                earL.setOrigin({r * 0.55f, 0.f});
+                earL.setPosition({fd.pos.x - r * 0.7f, fd.pos.y - r * 0.4f});
+                earL.setFillColor(sf::Color(80, 50, 130, 180));
+                m_window.draw(earL);
+                // Right floppy ear (rectangle)
+                sf::RectangleShape earR({r * 0.55f, r * 0.9f});
+                earR.setOrigin({0.f, 0.f});
+                earR.setPosition({fd.pos.x + r * 0.7f, fd.pos.y - r * 0.4f});
+                earR.setFillColor(sf::Color(80, 50, 130, 180));
+                m_window.draw(earR);
+            }
+        }
     }
 
     m_window.display();

@@ -154,6 +154,70 @@ struct Palette {
         return p;
     }
 
+    // Meow! Everything is pink. Cat mode activated.
+    static Palette cat() {
+        Palette p;
+        p.boardBackground = sf::Color(255, 182, 213);  // hot pink board
+        p.boardLine = sf::Color(219, 48, 130);         // deep pink lines
+        p.boardCoordinate = sf::Color(180, 0, 100);    // magenta coords
+
+        p.ringLastMove = sf::Color(255, 255, 100);    // yellow ring
+        p.ringForbidden = sf::Color(255, 50, 150);    // pink-red forbidden
+        p.ringThreat = sf::Color(255, 120, 200);      // pink threat
+        p.ringSuggestion = sf::Color(200, 100, 255);  // purple suggestion
+
+        p.surface = sf::Color(255, 105, 180);          // hot pink panel
+        p.surfaceSecondary = sf::Color(255, 20, 147);  // deep pink bar
+        p.border = sf::Color(255, 150, 200);           // light pink border
+
+        p.text = sf::Color(255, 255, 255);           // white text
+        p.textSecondary = sf::Color(255, 220, 240);  // pale pink secondary
+
+        p.accent = sf::Color(220, 0, 120);            // pink accent
+        p.accentActive = sf::Color(255, 0, 180);      // neon pink active
+        p.accentInactive = sf::Color(255, 160, 210);  // pale pink inactive
+        p.accentDanger = sf::Color(200, 0, 80);       // dark pink danger
+        p.accentWarning = sf::Color(255, 80, 150);    // pink warning
+
+        p.popupBackdrop = sf::Color(200, 0, 100, 140);  // pink overlay
+
+        p.warningBackground = sf::Color(255, 180, 220);  // pale pink box
+        p.warningText = sf::Color(150, 0, 80);           // deep pink text
+        return p;
+    }
+
+    // Woof! Everything is violet and blue. Dog mode activated.
+    static Palette dog() {
+        Palette p;
+        p.boardBackground = sf::Color(80, 50, 130);    // deep violet board
+        p.boardLine = sf::Color(90, 120, 220);         // royal blue lines
+        p.boardCoordinate = sf::Color(160, 140, 255);  // lavender coords
+
+        p.ringLastMove = sf::Color(255, 230, 80);     // yellow ring
+        p.ringForbidden = sf::Color(220, 60, 60);     // red forbidden
+        p.ringThreat = sf::Color(100, 180, 255);      // sky blue threat
+        p.ringSuggestion = sf::Color(200, 160, 255);  // violet suggestion
+
+        p.surface = sf::Color(60, 40, 110);          // dark violet panel
+        p.surfaceSecondary = sf::Color(45, 30, 90);  // deeper violet bar
+        p.border = sf::Color(120, 100, 200);         // medium violet border
+
+        p.text = sf::Color(255, 255, 255);           // white text
+        p.textSecondary = sf::Color(200, 190, 240);  // lavender secondary
+
+        p.accent = sf::Color(100, 130, 255);          // electric blue accent
+        p.accentActive = sf::Color(160, 80, 255);     // vivid violet active
+        p.accentInactive = sf::Color(130, 110, 180);  // muted violet inactive
+        p.accentDanger = sf::Color(200, 50, 80);      // danger red
+        p.accentWarning = sf::Color(180, 140, 255);   // violet warning
+
+        p.popupBackdrop = sf::Color(40, 20, 80, 150);  // dark violet overlay
+
+        p.warningBackground = sf::Color(100, 80, 160);  // violet box
+        p.warningText = sf::Color(220, 210, 255);       // pale violet text
+        return p;
+    }
+
     static Palette light() {
         Palette p;
         p.boardBackground = sf::Color(245, 222, 175);

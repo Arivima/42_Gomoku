@@ -11,7 +11,13 @@ public:
     explicit BoardRenderer(const Palette& palette);
 
     void drawBoard(sf::RenderWindow& window, const sf::Font& font);
-    void drawStones(sf::RenderWindow& window, const GomokuBoard& board, const sf::Font& font, bool showMoveNumbers);
+    void drawStones(sf::RenderWindow& window, const GomokuBoard& board, const sf::Font& font, bool showMoveNumbers,
+                    bool catMode = false, bool dogMode = false, const sf::Font* emojiFont = nullptr);
+    // Cat texture support
+    void setCatTextures(const sf::Texture* blackCat, const sf::Texture* whiteCat) {
+        m_blackCatTexture = blackCat;
+        m_whiteCatTexture = whiteCat;
+    }
     void drawOverlays(sf::RenderWindow& window, const UIState& state);
     void drawDebugHeatmap(sf::RenderWindow& window, const UIState& state, const sf::Font& font) const;
     void drawHover(sf::RenderWindow& window, const UIState& state);
@@ -68,6 +74,12 @@ private:
     static constexpr float RING_THICKNESS = 3.0f;
 
     sf::CircleShape createStoneShape(Position pos, Cell cell) const;
+    void drawCatStone(sf::RenderWindow& window, Position pos, Cell cell) const;
+    void drawDogStone(sf::RenderWindow& window, Position pos, Cell cell) const;
     void drawCoordinateLabels(sf::RenderWindow& window, const sf::Font& font) const;
     void drawRing(sf::RenderWindow& window, Position pos, sf::Color color) const;
+
+    // Cat mode textures (optional — falls back to primitive cat shape)
+    const sf::Texture* m_blackCatTexture = nullptr;
+    const sf::Texture* m_whiteCatTexture = nullptr;
 };

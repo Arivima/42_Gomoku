@@ -69,13 +69,32 @@ void BoardRenderer::drawCoordinateLabels(sf::RenderWindow& window, const sf::Fon
 }
 
 void BoardRenderer::drawStones(sf::RenderWindow& window, const GomokuBoard& board, const sf::Font& font,
-                               bool showMoveNumbers) {
+                               bool showMoveNumbers, bool catMode, bool dogMode, const sf::Font* /*emojiFont*/) {
     for (int y = 0; y < GomokuBoard::BOARD_SIZE; ++y) {
         for (int x = 0; x < GomokuBoard::BOARD_SIZE; ++x) {
             const Cell cell = board.getCell(x, y);
             if (cell == Cell::EMPTY) continue;
 
-            window.draw(createStoneShape({x, y}, cell));
+            if (catMode) {
+                // Try sprite first; fall back to primitive cat shape
+                const sf::Texture* tex = (cell == Cell::BLACK) ? m_blackCatTexture : m_whiteCatTexture;
+                if (tex) {
+                    sf::Sprite sprite(*tex);
+                    auto ts = tex->getSize();
+                    float scale = (m_stoneRadius * 2.4f) / static_cast<float>(std::max(ts.x, ts.y));
+                    sprite.setScale({scale, scale});
+                    sprite.setOrigin({ts.x / 2.f, ts.y / 2.f});
+                    auto [px, py] = boardToScreen({x, y});
+                    sprite.setPosition({px, py});
+                    window.draw(sprite);
+                } else {
+                    drawCatStone(window, {x, y}, cell);
+                }
+            } else if (dogMode) {
+                drawDogStone(window, {x, y}, cell);
+            } else {
+                window.draw(createStoneShape({x, y}, cell));
+            }
 
             if (showMoveNumbers) {
                 int num = board.getMoveNumber({x, y});
@@ -91,6 +110,153 @@ void BoardRenderer::drawStones(sf::RenderWindow& window, const GomokuBoard& boar
                 }
             }
         }
+    }
+}
+
+void BoardRenderer::drawCatStone(sf::RenderWindow& window, Position pos, Cell cell) const {
+    const auto [px, py] = boardToScreen(pos);
+    const float r = m_stoneRadius;
+
+    const sf::Color bodyColor = (cell == Cell::BLACK) ? sf::Color(30, 30, 30) : sf::Color(240, 240, 240);
+    const sf::Color outlineColor = (cell == Cell::BLACK) ? sf::Color(80, 80, 80) : sf::Color(100, 100, 100);
+    const sf::Color innerEarColor = sf::Color(255, 105, 180);  // hot pink inner ear
+    const sf::Color eyeColor = (cell == Cell::BLACK) ? sf::Color(180, 255, 180) : sf::Color(30, 30, 30);
+
+    // ── Head (circle) ─────────────────────────────────────────────────────────
+    sf::CircleShape head(r);
+    head.setOrigin({r, r});
+    head.setPosition({px, py});
+    head.setFillColor(bodyColor);
+    head.setOutlineColor(outlineColor);
+    head.setOutlineThickness(1.2f);
+    window.draw(head);
+
+    // ── Ears (two triangles) ──────────────────────────────────────────────────
+    // Left ear: apex above-left, base sits on top of head circle
+    const float earW = r * 0.55f;           // half-width of ear base
+    const float earH = r * 0.70f;           // ear height
+    const float earBaseY = py - r * 0.55f;  // where ear base meets head
+    const float earLeftX = px - r * 0.48f;
+    const float earRightX = px + r * 0.48f;
+
+    auto makeEar = [&](float cx) -> sf::ConvexShape {
+        sf::ConvexShape ear(3);
+        ear.setPoint(0, {cx - earW, earBaseY});
+        ear.setPoint(1, {cx + earW, earBaseY});
+        ear.setPoint(2, {cx, earBaseY - earH});
+        ear.setFillColor(bodyColor);
+        ear.setOutlineColor(outlineColor);
+        ear.setOutlineThickness(1.2f);
+        return ear;
+    };
+    window.draw(makeEar(earLeftX));
+    window.draw(makeEar(earRightX));
+
+    // ── Inner ear (smaller pink triangle inside each ear) ─────────────────────
+    auto makeInnerEar = [&](float cx) -> sf::ConvexShape {
+        const float iw = earW * 0.55f;
+        const float ih = earH * 0.55f;
+        const float iy = earBaseY - earH * 0.15f;
+        sf::ConvexShape inner(3);
+        inner.setPoint(0, {cx - iw, iy});
+        inner.setPoint(1, {cx + iw, iy});
+        inner.setPoint(2, {cx, iy - ih});
+        inner.setFillColor(innerEarColor);
+        return inner;
+    };
+    window.draw(makeInnerEar(earLeftX));
+    window.draw(makeInnerEar(earRightX));
+
+    // ── Eyes (two small filled circles) ───────────────────────────────────────
+    const float eyeR = r * 0.18f;
+    const float eyeY = py - r * 0.12f;
+    for (float ex : {px - r * 0.32f, px + r * 0.32f}) {
+        sf::CircleShape eye(eyeR);
+        eye.setOrigin({eyeR, eyeR});
+        eye.setPosition({ex, eyeY});
+        eye.setFillColor(eyeColor);
+        window.draw(eye);
+    }
+
+    // ── Nose (tiny pink dot) ──────────────────────────────────────────────────
+    const float noseR = r * 0.10f;
+    sf::CircleShape nose(noseR);
+    nose.setOrigin({noseR, noseR});
+    nose.setPosition({px, py + r * 0.12f});
+    nose.setFillColor(sf::Color(255, 105, 180));
+    window.draw(nose);
+}
+
+void BoardRenderer::drawDogStone(sf::RenderWindow& window, Position pos, Cell cell) const {
+    const auto [px, py] = boardToScreen(pos);
+    const float r = m_stoneRadius;
+
+    const sf::Color bodyColor = (cell == Cell::BLACK) ? sf::Color(40, 30, 60) : sf::Color(200, 190, 230);
+    const sf::Color outlineColor = (cell == Cell::BLACK) ? sf::Color(90, 70, 140) : sf::Color(130, 110, 180);
+    const sf::Color earColor = (cell == Cell::BLACK) ? sf::Color(60, 45, 90) : sf::Color(170, 155, 210);
+    const sf::Color muzzleColor = (cell == Cell::BLACK) ? sf::Color(70, 55, 100) : sf::Color(220, 205, 245);
+    const sf::Color noseColor = (cell == Cell::BLACK) ? sf::Color(20, 15, 30) : sf::Color(60, 45, 90);
+    const sf::Color eyeColor = (cell == Cell::BLACK) ? sf::Color(140, 200, 255) : sf::Color(60, 40, 120);
+
+    // ── Head (circle) ─────────────────────────────────────────────────────────
+    sf::CircleShape head(r);
+    head.setOrigin({r, r});
+    head.setPosition({px, py});
+    head.setFillColor(bodyColor);
+    head.setOutlineColor(outlineColor);
+    head.setOutlineThickness(1.2f);
+    window.draw(head);
+
+    // ── Floppy ears (two rectangles hanging at each side) ────────────────────
+    const float earW = r * 0.50f;
+    const float earH = r * 0.95f;
+    const float earTopY = py - r * 0.45f;
+
+    // Left ear
+    sf::RectangleShape earL({earW, earH});
+    earL.setOrigin({earW, 0.f});
+    earL.setPosition({px - r * 0.65f, earTopY});
+    earL.setFillColor(earColor);
+    earL.setOutlineColor(outlineColor);
+    earL.setOutlineThickness(1.0f);
+    window.draw(earL);
+
+    // Right ear
+    sf::RectangleShape earR({earW, earH});
+    earR.setOrigin({0.f, 0.f});
+    earR.setPosition({px + r * 0.65f, earTopY});
+    earR.setFillColor(earColor);
+    earR.setOutlineColor(outlineColor);
+    earR.setOutlineThickness(1.0f);
+    window.draw(earR);
+
+    // ── Muzzle (wide ellipse at bottom of head) ───────────────────────────────
+    const float muzzleRx = r * 0.48f;
+    const float muzzleRy = r * 0.30f;
+    sf::CircleShape muzzle(muzzleRx);
+    muzzle.setScale({1.f, muzzleRy / muzzleRx});
+    muzzle.setOrigin({muzzleRx, muzzleRy});
+    muzzle.setPosition({px, py + r * 0.28f});
+    muzzle.setFillColor(muzzleColor);
+    window.draw(muzzle);
+
+    // ── Nose (small circle on muzzle) ─────────────────────────────────────────
+    const float noseR = r * 0.12f;
+    sf::CircleShape nose(noseR);
+    nose.setOrigin({noseR, noseR});
+    nose.setPosition({px, py + r * 0.15f});
+    nose.setFillColor(noseColor);
+    window.draw(nose);
+
+    // ── Eyes (two small filled circles) ───────────────────────────────────────
+    const float eyeR = r * 0.16f;
+    const float eyeY = py - r * 0.15f;
+    for (float ex : {px - r * 0.30f, px + r * 0.30f}) {
+        sf::CircleShape eye(eyeR);
+        eye.setOrigin({eyeR, eyeR});
+        eye.setPosition({ex, eyeY});
+        eye.setFillColor(eyeColor);
+        window.draw(eye);
     }
 }
 

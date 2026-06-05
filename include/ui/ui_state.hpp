@@ -63,6 +63,8 @@ struct UIState {
     OpeningRule openingRule = OpeningRule::STANDARD;
     bool coachEnabled = false;
     bool debugEnabled = false;
+    bool catMode = false;
+    bool dogMode = false;
     Player currentPlayer = Player::BLACK;
     int blackCaptures = 0;
     int whiteCaptures = 0;
