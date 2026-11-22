@@ -59,7 +59,10 @@ void stone(const RenderContext& ctx, sf::Vector2f center, float radius, Player p
 // The texture behind ShapeBatch: a white disc with an anti-aliased edge, tinted when drawn.
 sf::Texture makeDiscTexture();
 
-// Darkened backdrop, then a box centred on the board with an accent bar on top. Returns the box.
+// A surface box with an accent outline and an accent bar on top.
+void frame(const RenderContext& ctx, sf::FloatRect box, sf::Color accent);
+
+// Darkened backdrop, then a frame centred on the board. Returns the box.
 sf::FloatRect popupFrame(const RenderContext& ctx, sf::Vector2f size, sf::Color accent);
 
 // Splits `text` into lines of at most `maxChars` characters, breaking at spaces.

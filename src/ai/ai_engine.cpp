@@ -60,6 +60,12 @@ std::optional<Position> bestMove(const MoveScores& scores) {
         ->pos;
 }
 
+ColorChoice pickColor(const MoveScores& scores, Player toMove) {
+    const bool takeToMove = scores.empty() || scores.front().score >= 0;
+    const Player taken = takeToMove ? toMove : opponent(toMove);
+    return taken == Player::BLACK ? ColorChoice::BLACK : ColorChoice::WHITE;
+}
+
 MoveScores topMoves(const MoveScores& scores, std::size_t count) {
     MoveScores best = scores;
     const std::size_t kept = std::min(count, best.size());

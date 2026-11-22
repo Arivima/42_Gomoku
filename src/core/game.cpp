@@ -1,5 +1,6 @@
 #include "core/game.hpp"
 
+#include <algorithm>
 #include <utility>
 
 Game::Game(const Board& start, Player toMove, OpeningRule rule) : m_board(start), m_rule(rule) {
@@ -29,13 +30,18 @@ std::optional<Position> Game::findLegalMoveNear(Position target) const {
 }
 
 MoveResult Game::makeMove(Position pos) {
-    const MoveFailReason reason = checkMoveValidity(pos);
+    MoveFailReason reason = checkMoveValidity(pos);
+    if (reason == MoveFailReason::NONE && getChooser()) reason = MoveFailReason::COLOR_CHOICE_PENDING;
     if (reason != MoveFailReason::NONE) return {reason};
     m_redoStack.clear();
     return applyMove(pos, std::chrono::system_clock::now());
 }
 
 bool Game::undoMove() {
+    if (std::optional<ColorChoice>* choice = choiceMadeNow()) {
+        choice->reset();
+        return true;
+    }
     if (m_history.empty()) return false;
     const MoveRecord move = m_history.back();
     Rules::revertMove(m_board, move.pos, move.player, move.captured);
@@ -47,11 +53,62 @@ bool Game::undoMove() {
 }
 
 bool Game::redoMove() {
-    if (m_redoStack.empty()) return false;
+    if (m_redoStack.empty() || getChooser()) return false;
     const MoveRecord move = m_redoStack.back();
     m_redoStack.pop_back();
     applyMove(move.pos, move.timestamp);
     return true;
+}
+
+// The choice made at the current move count, if any: undo removes it before the stone played before it.
+std::optional<ColorChoice>* Game::choiceMadeNow() {
+    const int moves = getMoveCount();
+    if (moves == 5 && m_state.secondChoice) return &m_state.secondChoice;
+    if (moves == 3 && m_state.firstChoice) return &m_state.firstChoice;
+    return nullptr;
+}
+
+std::optional<Seat> Game::getChooser() const {
+    if (!isSwapRule() || isGameOver()) return std::nullopt;
+    const int moves = getMoveCount();
+    if (moves == 3 && !m_state.firstChoice) return Seat::SECOND;
+    if (moves == 5 && m_state.firstChoice == ColorChoice::PLACE_TWO && !m_state.secondChoice) return Seat::FIRST;
+    return std::nullopt;
+}
+
+std::vector<ColorChoice> Game::getChoiceOptions() const {
+    if (!getChooser()) return {};
+    if (m_rule == OpeningRule::SWAP2 && !m_state.firstChoice)
+        return {ColorChoice::BLACK, ColorChoice::WHITE, ColorChoice::PLACE_TWO};
+    return {ColorChoice::BLACK, ColorChoice::WHITE};
+}
+
+bool Game::choose(ColorChoice choice) {
+    const std::vector<ColorChoice> options = getChoiceOptions();
+    if (std::find(options.begin(), options.end(), choice) == options.end()) return false;
+    (m_state.firstChoice ? m_state.secondChoice : m_state.firstChoice) = choice;
+    return true;
+}
+
+bool Game::areColorsSettled() const {
+    if (!isSwapRule()) return true;
+    return m_state.secondChoice || (m_state.firstChoice && m_state.firstChoice != ColorChoice::PLACE_TWO);
+}
+
+Seat Game::seatOf(int moveIndex, Player color) const {
+    if (isSwapRule() && moveIndex < 3) return Seat::FIRST;
+    if (m_state.firstChoice == ColorChoice::PLACE_TWO && moveIndex < 5) return Seat::SECOND;
+    if (!isSwapRule() || !areColorsSettled()) return color == Player::BLACK ? Seat::FIRST : Seat::SECOND;
+    // The last chooser took a color, the other player has the other one.
+    const Seat chooser = m_state.secondChoice ? Seat::FIRST : Seat::SECOND;
+    const ColorChoice taken = m_state.secondChoice ? *m_state.secondChoice : *m_state.firstChoice;
+    const Player chosen = taken == ColorChoice::BLACK ? Player::BLACK : Player::WHITE;
+    return color == chosen ? chooser : otherSeat(chooser);
+}
+
+Seat Game::getSeatToAct() const {
+    if (const std::optional<Seat> chooser = getChooser()) return *chooser;
+    return seatOf(getMoveCount(), m_state.currentPlayer);
 }
 
 MoveResult Game::applyMove(Position pos, Timestamp timestamp) {

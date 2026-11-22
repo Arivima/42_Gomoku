@@ -8,7 +8,7 @@
 
 namespace {
 
-GameConfig humanVsAi(Player humanColor) { return {GameMode::HUMAN_VS_AI, humanColor, OpeningRule::STANDARD}; }
+GameConfig humanVsAi(Seat humanSeat) { return {GameMode::HUMAN_VS_AI, humanSeat, OpeningRule::STANDARD}; }
 
 // The search runs in the background: call update() like the main loop does until it answers.
 std::optional<MoveResult> waitForAiMove(Session& session) {
@@ -31,7 +31,7 @@ const Session::SearchResult* waitForAnalysis(Session& session) {
 
 TEST(SessionTest, HumanCannotPlayOnTheAiTurn) {
     Session session;
-    session.start(humanVsAi(Player::WHITE));  // the AI plays Black, so it starts
+    session.start(humanVsAi(Seat::SECOND));  // the AI plays Black, so it starts
 
     EXPECT_TRUE(session.isAiTurn());
     EXPECT_FALSE(session.playHuman({9, 9}).has_value());
@@ -40,7 +40,7 @@ TEST(SessionTest, HumanCannotPlayOnTheAiTurn) {
 
 TEST(SessionTest, AiPlaysOnlyOnItsTurn) {
     Session session;
-    session.start(humanVsAi(Player::BLACK));
+    session.start(humanVsAi(Seat::FIRST));
 
     EXPECT_FALSE(session.update(false).has_value());
     EXPECT_FALSE(session.isSearching());
@@ -56,7 +56,7 @@ TEST(SessionTest, AiPlaysOnlyOnItsTurn) {
 
 TEST(SessionTest, AiAgainstAiPlaysBothSides) {
     Session session;
-    session.start({GameMode::AI_VS_AI, Player::BLACK, OpeningRule::STANDARD});
+    session.start({GameMode::AI_VS_AI, Seat::FIRST, OpeningRule::STANDARD});
 
     EXPECT_TRUE(session.isAiTurn());
     EXPECT_FALSE(session.playHuman({9, 9}).has_value());
@@ -72,7 +72,7 @@ TEST(SessionTest, AiAgainstAiPlaysBothSides) {
 
 TEST(SessionTest, AiWaitsWhileItMayNotPlay) {
     Session session;
-    session.start({GameMode::AI_VS_AI, Player::BLACK, OpeningRule::STANDARD});
+    session.start({GameMode::AI_VS_AI, Seat::FIRST, OpeningRule::STANDARD});
 
     for (int frame = 0; frame < 50; ++frame) {
         EXPECT_FALSE(session.update(false, false).has_value());
@@ -86,7 +86,7 @@ TEST(SessionTest, AiWaitsWhileItMayNotPlay) {
 // The engine knows nothing about openings: the session only lets it play what the game accepts.
 TEST(SessionTest, AiFollowsTheProOpening) {
     Session session;
-    session.start({GameMode::HUMAN_VS_AI, Player::WHITE, OpeningRule::PRO});
+    session.start({GameMode::HUMAN_VS_AI, Seat::SECOND, OpeningRule::PRO});
 
     ASSERT_TRUE(waitForAiMove(session).has_value());
     EXPECT_EQ(session.getGame().getMoveHistory().back().pos, Rules::BOARD_CENTER);
@@ -97,9 +97,58 @@ TEST(SessionTest, AiFollowsTheProOpening) {
     EXPECT_GE(std::max(std::abs(second.x - 9), std::abs(second.y - 9)), Rules::PRO_MIN_DISTANCE);
 }
 
+TEST(SessionTest, SwapBetweenHumans) {
+    Session session;
+    session.start({GameMode::HUMAN_VS_HUMAN, Seat::FIRST, OpeningRule::SWAP});
+    for (Position pos : {Position{9, 9}, Position{10, 9}, Position{9, 10}}) session.playHuman(pos);
+
+    EXPECT_EQ(session.playHuman({3, 3})->failReason, MoveFailReason::COLOR_CHOICE_PENDING);
+    ASSERT_TRUE(session.chooseColor(ColorChoice::BLACK));
+
+    EXPECT_EQ(session.getGame().getCurrentPlayer(), Player::WHITE);
+    EXPECT_EQ(session.getGame().getSeatToAct(), Seat::FIRST);  // Joueur 2 took Black
+}
+
+// The human places the 3 stones; the AI chooses, then plays its color if it is White's turn.
+TEST(SessionTest, AiMakesTheSwapChoice) {
+    Session session;
+    session.start({GameMode::HUMAN_VS_AI, Seat::FIRST, OpeningRule::SWAP2});
+    for (Position pos : {Position{9, 9}, Position{10, 9}, Position{9, 10}}) session.playHuman(pos);
+    EXPECT_TRUE(session.isAiTurn());
+    EXPECT_FALSE(session.chooseColor(ColorChoice::WHITE));  // not the human's choice
+
+    for (int frame = 0; frame < 1000 && session.getGame().getChooser(); ++frame) {
+        session.update(false);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    ASSERT_FALSE(session.getGame().getChooser().has_value());
+    EXPECT_TRUE(session.getGame().areColorsSettled());
+    EXPECT_EQ(session.isAiTurn(), session.getGame().getCurrentPlayer() == Player::WHITE &&
+                                      session.getGame().getSeatToAct() == Seat::SECOND);
+}
+
+// Undo against the AI stops on the human's color choice, which they can make again.
+TEST(SessionTest, UndoBackToTheHumanColorChoice) {
+    Session session;
+    session.start({GameMode::HUMAN_VS_AI, Seat::SECOND, OpeningRule::SWAP});
+    for (int i = 0; i < 3; ++i) waitForAiMove(session);  // the AI places the 3 stones
+    ASSERT_TRUE(session.chooseColor(ColorChoice::WHITE));
+    ASSERT_TRUE(session.playHuman({3, 3})->success());
+    waitForAiMove(session);
+
+    session.undo();  // back to the human's move, colors still chosen
+    EXPECT_EQ(session.getGame().getMoveCount(), 3);
+    EXPECT_FALSE(session.getGame().getChooser().has_value());
+    session.undo();  // back to the human's choice
+    EXPECT_EQ(session.getGame().getMoveCount(), 3);
+    EXPECT_EQ(session.getGame().getChooser(), Seat::SECOND);
+    EXPECT_TRUE(session.chooseColor(ColorChoice::BLACK));
+}
+
 TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
     Session session;
-    session.start(humanVsAi(Player::BLACK));
+    session.start(humanVsAi(Seat::FIRST));
     session.playHuman({9, 9});
     waitForAiMove(session);
     session.playHuman({3, 3});
@@ -173,7 +222,7 @@ TEST(SessionTest, LiveSearchOnlyForTheCurrentPosition) {
 
 TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
     Session session;
-    session.start(humanVsAi(Player::BLACK));
+    session.start(humanVsAi(Seat::FIRST));
     session.playHuman({9, 9});
     EXPECT_EQ(session.getLastAiSearch(), nullptr);
 

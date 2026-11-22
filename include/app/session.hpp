@@ -47,19 +47,22 @@ public:
     // nullopt when it is not a human's turn.
     std::optional<MoveResult> playHuman(Position pos);
 
+    // Swap / Swap2: a human's answer to the color choice. False when it is not theirs to make.
+    bool chooseColor(ColorChoice choice);
+
     // Against the AI, undo goes back to the human's previous turn and redo to the next one.
     void undo();
     void redo();
 
     // Call every frame. Collects the finished search, starts the one the position needs (on the
-    // AI's turn, or for the coach/debug views when `wantAnalysis`), and plays the AI move once
-    // its search is done, if `aiMayPlay`. Returns the result of that move.
+    // AI's turn, or for the coach/debug views when `wantAnalysis`), and plays the AI move (or makes
+    // its color choice) once its search is done, if `aiMayPlay`. Returns the result of that move.
     std::optional<MoveResult> update(bool wantAnalysis, bool aiMayPlay = true);
 
     // True while update() still has something to do: a search to start, or one running.
     bool hasPendingWork(bool wantAnalysis) const { return isSearching() || needsSearch(wantAnalysis); }
 
-    bool isAiTurn() const;
+    bool isAiTurn() const;  // the AI must move or choose a color
     bool isSearching() const { return m_search.valid(); }
     const Game& getGame() const { return m_game; }
     const GameConfig& getConfig() const { return m_config; }
@@ -102,5 +105,4 @@ private:
     void collectSearch();
     void startSearch();
     bool needsSearch(bool wantAnalysis) const;
-    bool isHumanVsAi() const { return m_config.mode == GameMode::HUMAN_VS_AI; }
 };

@@ -144,6 +144,12 @@ void GomokuApp::handleKey(sf::Keyboard::Key key) {
 }
 
 void GomokuApp::handleBoardClick(sf::Vector2f point) {
+    const Game& game = m_session.getGame();
+    if (game.getChooser()) {  // Swap / Swap2: the click answers the color choice
+        const std::vector<ColorChoice> options = game.getChoiceOptions();
+        if (const auto button = choiceButtonAt(point, options.size())) m_session.chooseColor(options[*button]);
+        return;
+    }
     const Position cell = Layout::screenToBoard(point);
     if (!cell.isValid() || m_session.getGame().isGameOver()) return;
     if (const auto result = m_session.playHuman(cell)) showOutcome(*result);

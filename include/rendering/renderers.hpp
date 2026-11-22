@@ -14,5 +14,9 @@ void drawPanel(const RenderContext& ctx, const UIState& state);
 // Bottom bar: legend of the board marks (debug marks too while debug is on), then keyboard shortcuts.
 void drawBottomBar(const RenderContext& ctx, const UIState& state);
 
-// The open popup, if any: illegal move, endgame capture, game over, rules or move history.
+// The open popup, if any: illegal move, endgame capture, game over, rules or move history;
+// otherwise the Swap / Swap2 color choice when a human must make it.
 void drawPopup(const RenderContext& ctx, const UIState& state);
+
+// Index of the color-choice button under `point`, among `count` buttons.
+std::optional<std::size_t> choiceButtonAt(sf::Vector2f point, std::size_t count);

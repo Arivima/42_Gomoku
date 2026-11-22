@@ -39,7 +39,7 @@ Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.
 |-------------------|:------:|---------------------|
 | Exécutable `Gomoku`, Makefile avec `$(NAME)`, `all`, `clean`, `fclean`, `re`, sans relink | ✅ | `make` deux fois : la seconde fois, rien n'est recompilé |
 | Plateau 19×19 et interface graphique jouable | ✅ | Écran de démarrage, puis clic sur une intersection |
-| Partie contre l'IA | ✅ | Écran de démarrage : « Humain contre IA », choix de qui commence |
+| Partie contre l'IA | ✅ | Écran de démarrage : « Humain contre IA », choix de qui commence ; le panneau indique qui joue Noir et Blanc |
 | IA Min-Max, profondeur ≥ 10 | 🚧 | Moteur minimax en cours d'intégration (branche `mainhi`) ; le moteur actuel est provisoire (1 coup d'avance). La profondeur s'affiche dans le panneau |
 | Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Temps de réflexion de l'IA » : dernier, min, max, moyenne ; la moyenne passe en rouge au-delà de 500 ms |
 | Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, cercles verts = coups suggérés (ceux à 10 % ou moins du meilleur score, 5 au plus), temps de calcul affiché |
@@ -62,11 +62,10 @@ Le sujet compte au plus 5 bonus.
 | Historique des coups | Heure, joueur, couleur, case et captures de chaque coup, défilable | Touche `H` |
 | Aides visuelles aux règles | Alignement gagnant, pierres capturées, capture de fin de partie, compteur de tours, légende complète | Toujours visibles |
 | IA non bloquante | La recherche tourne en arrière-plan : la fenêtre reste fluide pendant que l'IA réfléchit | Pendant le tour de l'IA |
-| Règle d'ouverture Pro | La première pierre noire se pose au centre, la deuxième à 3 cases ou plus du centre ; l'IA la respecte aussi | Écran de démarrage : « Pro » ; un encadré du panneau et un carré rouge sur le plateau guident les deux premiers coups noirs |
+| Règles d'ouverture Pro, Swap, Swap2 | **Pro** : la première pierre noire au centre, la deuxième à 3 cases ou plus du centre. **Swap** : le premier joueur pose 3 pierres (noire, blanche, noire), l'autre choisit sa couleur. **Swap2** : l'autre peut aussi poser 2 pierres de plus (blanche, noire) et laisser le premier choisir. L'IA sait poser l'ouverture et choisir sa couleur | Écran de démarrage : « Règle d'ouverture » ; un encadré du panneau dit qui doit faire quoi, un carré rouge guide la règle Pro, le choix de couleur se fait par boutons en bas du plateau. Annuler revient d'abord sur le choix de couleur |
 | IA contre IA | Deux IA s'affrontent, un coup toutes les 0,4 s au plus vite ; `Espace` met en pause, gauche / droite avancent coup par coup. Pratique pour mesurer le temps moyen sur une partie entière | Écran de démarrage : « IA contre IA » |
 
 Autres extras : popup des règles (`I`), thème clair / sombre (`P`), choix de qui commence contre l'IA.
-Les règles d'ouverture Swap et Swap2 se choisissent à l'écran de démarrage mais ne sont pas encore appliquées.
 
 ---
 

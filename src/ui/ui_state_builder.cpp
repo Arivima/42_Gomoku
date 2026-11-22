@@ -84,9 +84,10 @@ std::vector<UIState::HistoryRow> buildHistory(const Session& session) {
     rows.reserve(moves.size());
     for (std::size_t i = 0; i < moves.size(); ++i) {
         const MoveRecord& move = moves[i];
-        rows.push_back({static_cast<int>(i) + 1, Labels::time(move.timestamp),
-                        Labels::playerName(move.player, session.getConfig()), Labels::colorName(move.player),
-                        Labels::coord(move.pos), captureEvent(move)});
+        rows.push_back(
+            {static_cast<int>(i) + 1, Labels::time(move.timestamp),
+             Labels::playerName(session.getGame().seatOf(static_cast<int>(i), move.player), session.getConfig()),
+             Labels::colorName(move.player), Labels::coord(move.pos), captureEvent(move)});
     }
     return rows;
 }
@@ -106,7 +107,7 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.showProZone = game.getOpeningRule() == OpeningRule::PRO && game.getMoveCount() == 2 && !game.isGameOver();
     if (view.hoverPos && board.getCell(*view.hoverPos) == Cell::EMPTY && !game.isGameOver())
         state.hoverPos = view.hoverPos;
-    state.showGhost = !session.isAiTurn();
+    state.showGhost = !session.isAiTurn() && !game.getChooser();
     const Session::SearchResult* debug = view.debugEnabled ? debugSearch(session) : nullptr;
     if (debug) {
         state.heatMap = debug->scores;
@@ -126,6 +127,7 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     if (view.paused && !game.isGameOver()) state.turnLabel += "  ·  en pause";
     state.isGameOver = game.isGameOver();
     state.config = session.getConfig();
+    state.players = Labels::players(game, session.getConfig());
     state.coachEnabled = view.coachEnabled;
     state.debugEnabled = view.debugEnabled;
     state.blackCaptures = board.getCaptures(Player::BLACK);
@@ -135,12 +137,18 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     } else if (const Session::SearchResult* analysis = session.getAnalysis(); view.coachEnabled && analysis) {
         state.suggestionSearch = UIState::SearchInfo{analysis->ms, analysis->depth, analysis->nodes};
     }
-    if (const std::string hint = Labels::openingHint(game); !hint.empty()) state.openingHint = hint;
+    if (const std::string hint = Labels::openingHint(game, session.getConfig()); !hint.empty())
+        state.openingHint = hint;
     if (const auto& pending = game.getPendingWin()) state.warning = Labels::endgameWarning(pending->winner);
     if ((view.coachEnabled || view.debugEnabled) && state.hoverPos)
         state.hoveredCell = buildCellInfo(session, *state.hoverPos, debug);
 
     // Popups
+    if (const std::optional<Seat> chooser = game.getChooser(); chooser && !session.isAiTurn()) {
+        state.colorChoice = UIState::ColorChoiceInfo{Labels::playerName(*chooser, session.getConfig()), {}};
+        for (ColorChoice choice : game.getChoiceOptions())
+            state.colorChoice->options.push_back(Labels::colorChoice(choice));
+    }
     state.popup = view.popup;
     state.popupMessage = view.popupMessage;
     if (view.popup == Popup::HISTORY) state.history = buildHistory(session);

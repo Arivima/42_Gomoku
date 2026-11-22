@@ -78,10 +78,11 @@ float drawSettings(const RenderContext& ctx, const UIState& state, float y) {
         row(index, label, on ? "Activé" : "Désactivé", on ? p.accentActive : p.accentInactive);
     };
     row(0, "Mode :", Labels::gameMode(state.config.mode), p.text);
-    row(1, "Ouverture :", Labels::openingRule(state.config.openingRule), p.text);
-    toggle(2, "Coach :", state.coachEnabled);
-    toggle(3, "Debug :", state.debugEnabled);
-    return 4 * ROW_H;
+    row(1, "Noir / Blanc :", state.players, p.text);
+    row(2, "Ouverture :", Labels::openingRule(state.config.openingRule), p.text);
+    toggle(3, "Coach :", state.coachEnabled);
+    toggle(4, "Debug :", state.debugEnabled);
+    return 5 * ROW_H;
 }
 
 // One row per player: the opponent stones they captured, out of the 10 that win.

@@ -57,6 +57,11 @@ struct UIState {
         int bestScore = 0;
     };
 
+    struct ColorChoiceInfo {
+        std::string chooser;               // "Joueur 2"
+        std::vector<std::string> options;  // button labels, in Game::getChoiceOptions() order
+    };
+
     struct HistoryRow {
         int number;
         std::string time;
@@ -81,6 +86,7 @@ struct UIState {
     std::string turnLabel;
     bool isGameOver = false;
     GameConfig config;
+    std::string players;  // who plays Black / White
     bool coachEnabled = false;
     bool debugEnabled = false;
     int blackCaptures = 0;
@@ -94,6 +100,7 @@ struct UIState {
     std::optional<CellInfo> hoveredCell;
 
     // Popups
+    std::optional<ColorChoiceInfo> colorChoice;  // Swap / Swap2: a human must choose a color (modal)
     Popup popup = Popup::NONE;
     std::string popupMessage;
     std::vector<HistoryRow> history;

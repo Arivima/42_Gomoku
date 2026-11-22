@@ -12,7 +12,9 @@ inline constexpr const char* ENDGAME_CAPTURE_MESSAGE =
     "Cinq pierres alignées : l'adversaire a un tour pour casser l'alignement par une capture.";
 
 std::string colorName(Player player);                             // "Noir" / "Blanc"
-std::string playerName(Player player, const GameConfig& config);  // "Joueur 1" / "Humain" / "IA"...
+std::string playerName(Seat seat, const GameConfig& config);      // "Joueur 1" / "Humain" / "IA 2"...
+std::string players(const Game& game, const GameConfig& config);  // who plays Black / White: "Humain / IA"
+std::string colorChoice(ColorChoice choice);                      // "Jouer Noir"
 std::string gameMode(GameMode mode);                              // "Humain contre IA"
 std::string openingRule(OpeningRule rule);                        // "Swap2"
 std::string column(int x);                                        // "A".."S"
@@ -24,6 +26,6 @@ std::string failReason(MoveFailReason reason);                    // "Double-tro
 std::string turn(const Game& game, const GameConfig& config);  // "Tour 12  ·  IA (Blanc)", "Noir gagne !  ·  tour 37"
 std::string gameOver(const Game& game);                        // "Noir gagne par alignement !"
 std::string endgameWarning(Player aligner);                    // who aligned, what the opponent may still do
-std::string openingHint(const Game& game);                     // what the opening rule expects now, or ""
+std::string openingHint(const Game& game, const GameConfig& config);  // what the opening expects now, or ""
 
 }  // namespace Labels

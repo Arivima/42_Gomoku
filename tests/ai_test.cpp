@@ -95,3 +95,12 @@ TEST(AiEngineTest, StopsWhenAsked) {
 
     EXPECT_TRUE(AiEngine{}.scoreMoves(Board{}, Player::BLACK, progress).empty());
 }
+
+TEST(MoveSelectionTest, PickColor_TakesThePlayerToMoveWhenItIsEven) {
+    EXPECT_EQ(pickColor({{{0, 0}, 0}}, Player::WHITE), ColorChoice::WHITE);
+    EXPECT_EQ(pickColor({{{0, 0}, 120}, {{1, 0}, -5}}, Player::BLACK), ColorChoice::BLACK);
+}
+
+TEST(MoveSelectionTest, PickColor_TakesTheOtherColorWhenBehind) {
+    EXPECT_EQ(pickColor({{{0, 0}, -30}}, Player::WHITE), ColorChoice::BLACK);
+}

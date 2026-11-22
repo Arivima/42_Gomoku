@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "core/board.hpp"
+#include "core/game.hpp"
 
 // A candidate move and its score for the player to move (higher is better).
 struct MoveScore {
@@ -39,6 +39,11 @@ public:
 
 // The move the AI plays: the highest score. nullopt when there is no legal move.
 std::optional<Position> bestMove(const MoveScores& scores);
+
+// Swap / Swap2: the color the AI takes, from the scores (best first) of the player to move. It takes
+// that player's color when its best move scores at least 0 (that side is at least even), the other
+// color otherwise. It never asks for two more stones.
+ColorChoice pickColor(const MoveScores& scores, Player toMove);
 
 // The `count` best moves, best first.
 MoveScores topMoves(const MoveScores& scores, std::size_t count);

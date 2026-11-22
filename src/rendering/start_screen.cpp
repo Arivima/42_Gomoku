@@ -32,7 +32,7 @@ constexpr unsigned FONT_START_BUTTON = 20u;
 
 // The choices of each button row, in display order.
 constexpr std::array<GameMode, 3> MODES = {GameMode::HUMAN_VS_HUMAN, GameMode::HUMAN_VS_AI, GameMode::AI_VS_AI};
-constexpr std::array<Player, 2> HUMAN_COLORS = {Player::BLACK, Player::WHITE};  // "Humain d'abord", "IA d'abord"
+constexpr std::array<Seat, 2> HUMAN_SEATS = {Seat::FIRST, Seat::SECOND};  // "Humain d'abord", "IA d'abord"
 constexpr std::array<OpeningRule, 4> RULES = {OpeningRule::STANDARD, OpeningRule::PRO, OpeningRule::SWAP,
                                               OpeningRule::SWAP2};
 
@@ -75,12 +75,12 @@ void drawGroup(const RenderContext& ctx, const std::string& title, float labelY,
 std::optional<GameConfig> StartScreen::handleClick(sf::Vector2f pos) {
     if (const auto i = clickedButton(pos, MODE_Y, MODES.size())) {
         m_config.mode = MODES[*i];
-        m_config.humanColor = Player::BLACK;
+        m_config.humanSeat = Seat::FIRST;
         return std::nullopt;
     }
     if (m_config.mode == GameMode::HUMAN_VS_AI) {
-        if (const auto i = clickedButton(pos, FIRST_PLAYER_Y, HUMAN_COLORS.size())) {
-            m_config.humanColor = HUMAN_COLORS[*i];
+        if (const auto i = clickedButton(pos, FIRST_PLAYER_Y, HUMAN_SEATS.size())) {
+            m_config.humanSeat = HUMAN_SEATS[*i];
             return std::nullopt;
         }
     }
@@ -103,7 +103,7 @@ void StartScreen::draw(const RenderContext& ctx) const {
     drawGroup(ctx, "Mode de jeu", MODE_Y, modeLabels, indexOf(MODES, m_config.mode));
     if (m_config.mode == GameMode::HUMAN_VS_AI)
         drawGroup(ctx, "Qui commence ?", FIRST_PLAYER_Y, {"Humain d'abord", "IA d'abord"},
-                  indexOf(HUMAN_COLORS, m_config.humanColor));
+                  indexOf(HUMAN_SEATS, m_config.humanSeat));
 
     std::vector<std::string> ruleLabels;
     for (OpeningRule rule : RULES) ruleLabels.push_back(Labels::openingRule(rule));

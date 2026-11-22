@@ -29,6 +29,11 @@ constexpr float RULES_LINE_H = 22.f;
 constexpr float RULES_GROUP_GAP = 6.f;
 constexpr float RULES_VALUE_X = 200.f;
 
+constexpr sf::Vector2f CHOICE_SIZE{580.f, 160.f};
+constexpr sf::Vector2f CHOICE_BUTTON{170.f, 40.f};
+constexpr float CHOICE_BUTTON_GAP = 12.f;
+constexpr float CHOICE_BUTTONS_Y = 96.f;
+
 constexpr sf::Vector2f HISTORY_SIZE{620.f, 380.f};
 constexpr float HISTORY_HEADER_Y = 52.f;
 constexpr float HISTORY_ROWS_Y = 76.f;
@@ -59,18 +64,11 @@ void drawRules(const RenderContext& ctx, const UIState& state) {
     Draw::text(ctx, "Règles", FONT_TITLE, {labelX, box.position.y + TITLE_Y}, accent);
 
     using Row = std::pair<std::string, std::string>;
-    std::vector<Row> setup = {{"Mode de jeu :", Labels::gameMode(state.config.mode)}};
-    if (state.config.mode == GameMode::HUMAN_VS_AI) {
-        const bool humanIsBlack = (state.config.humanColor == Player::BLACK);
-        setup.push_back({"L'humain joue :", humanIsBlack ? "Noir (commence)" : "Blanc (joue en second)"});
-        setup.push_back({"L'IA joue :", humanIsBlack ? "Blanc" : "Noir (commence)"});
-    } else if (state.config.mode == GameMode::AI_VS_AI) {
-        setup.push_back({"Noir et Blanc :", "IA"});
-    } else {
-        setup.push_back({"Joueur 1 :", "Noir (commence)"});
-        setup.push_back({"Joueur 2 :", "Blanc"});
-    }
-    setup.push_back({"Ouverture :", Labels::openingRule(state.config.openingRule)});
+    const std::vector<Row> setup = {
+        {"Mode de jeu :", Labels::gameMode(state.config.mode)},
+        {"Noir (commence) / Blanc :", state.players},
+        {"Ouverture :", Labels::openingRule(state.config.openingRule)},
+    };
 
     const std::vector<Row> rules = {
         {"Victoire :", "5 pierres alignées ou plus"},
@@ -91,6 +89,36 @@ void drawRules(const RenderContext& ctx, const UIState& state) {
     }
     Draw::text(ctx, "Appuyez sur une touche pour fermer", FONT_HINT, {labelX, box.position.y + box.size.y - FOOTER_Y},
                p.textSecondary);
+}
+
+// At the bottom of the board, without backdrop: the opening stones near the centre stay visible.
+sf::FloatRect choiceBox() {
+    using namespace Layout;
+    return {{BOARD_CENTER_X - CHOICE_SIZE.x / 2.f, GRID_Y + GRID_SIZE - CHOICE_SIZE.y}, CHOICE_SIZE};
+}
+
+sf::FloatRect choiceButton(std::size_t count, std::size_t index) {
+    const sf::FloatRect box = choiceBox();
+    const float rowW = count * CHOICE_BUTTON.x + (count - 1) * CHOICE_BUTTON_GAP;
+    const float x = box.position.x + (box.size.x - rowW) / 2.f + index * (CHOICE_BUTTON.x + CHOICE_BUTTON_GAP);
+    return {{x, box.position.y + CHOICE_BUTTONS_Y}, CHOICE_BUTTON};
+}
+
+// Swap / Swap2: the player who must choose clicks one of the buttons (no way to close it otherwise).
+void drawColorChoice(const RenderContext& ctx, const UIState& state) {
+    const Palette& p = ctx.palette;
+    const UIState::ColorChoiceInfo& choice = *state.colorChoice;
+    const sf::FloatRect box = choiceBox();
+    Draw::frame(ctx, box, p.accent);
+    const float x = box.position.x + PADDING;
+    Draw::text(ctx, "Choix des couleurs", FONT_TITLE, {x, box.position.y + TITLE_Y}, p.accent);
+    Draw::text(ctx, choice.chooser + ", quelle couleur voulez-vous jouer ?", FONT_BODY,
+               {x, box.position.y + MESSAGE_BODY_Y}, p.text);
+    for (std::size_t i = 0; i < choice.options.size(); ++i) {
+        const sf::FloatRect button = choiceButton(choice.options.size(), i);
+        Draw::rect(ctx, button, p.accent);
+        Draw::centeredText(ctx, choice.options[i], FONT_BODY, button.position + button.size / 2.f, p.textOnAccent);
+    }
 }
 
 void drawHistory(const RenderContext& ctx, const UIState& state) {
@@ -129,10 +157,17 @@ void drawHistory(const RenderContext& ctx, const UIState& state) {
 
 }  // namespace
 
+std::optional<std::size_t> choiceButtonAt(sf::Vector2f point, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i)
+        if (choiceButton(count, i).contains(point)) return i;
+    return std::nullopt;
+}
+
 void drawPopup(const RenderContext& ctx, const UIState& state) {
     const Palette& p = ctx.palette;
     switch (state.popup) {
         case Popup::NONE:
+            if (state.colorChoice) drawColorChoice(ctx, state);
             return;
         case Popup::ILLEGAL_MOVE:
             drawMessage(ctx, "Coup interdit", state.popupMessage, p.accentDanger);

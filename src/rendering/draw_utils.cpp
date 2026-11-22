@@ -109,11 +109,15 @@ sf::Texture makeDiscTexture() {
     return texture;
 }
 
+void frame(const RenderContext& ctx, sf::FloatRect box, sf::Color accent) {
+    rect(ctx, box, ctx.palette.surface, accent, POPUP_OUTLINE);
+    rect(ctx, {box.position, {box.size.x, POPUP_TOP_BAR_H}}, accent);
+}
+
 sf::FloatRect popupFrame(const RenderContext& ctx, sf::Vector2f size, sf::Color accent) {
     rect(ctx, {{0.f, 0.f}, {Layout::WINDOW_W, Layout::WINDOW_H}}, ctx.palette.popupBackdrop);
     const sf::FloatRect box{{Layout::BOARD_CENTER_X - size.x / 2.f, Layout::BOARD_CENTER_Y - size.y / 2.f}, size};
-    rect(ctx, box, ctx.palette.surface, accent, POPUP_OUTLINE);
-    rect(ctx, {box.position, {size.x, POPUP_TOP_BAR_H}}, accent);
+    frame(ctx, box, accent);
     return box;
 }
 

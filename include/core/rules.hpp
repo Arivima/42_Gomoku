@@ -5,7 +5,16 @@
 
 #include "core/board.hpp"
 
-enum class MoveFailReason { NONE, GAME_OVER, OUT_OF_BOUNDS, OCCUPIED, DOUBLE_THREE, PRO_CENTER, PRO_TOO_CLOSE };
+enum class MoveFailReason {
+    NONE,
+    GAME_OVER,
+    OUT_OF_BOUNDS,
+    OCCUPIED,
+    DOUBLE_THREE,
+    PRO_CENTER,
+    PRO_TOO_CLOSE,
+    COLOR_CHOICE_PENDING,
+};
 
 // Opening rules (subject bonus). PRO restricts where Black's first two stones go;
 // SWAP and SWAP2 let the second player choose their color after the first stones (see Game).

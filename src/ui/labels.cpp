@@ -8,10 +8,36 @@ namespace Labels {
 
 std::string colorName(Player player) { return player == Player::BLACK ? "Noir" : "Blanc"; }
 
-std::string playerName(Player player, const GameConfig& config) {
-    if (config.mode == GameMode::AI_VS_AI) return "IA";
-    if (config.mode == GameMode::HUMAN_VS_AI) return player == config.humanColor ? "Humain" : "IA";
-    return player == Player::BLACK ? "Joueur 1" : "Joueur 2";
+std::string playerName(Seat seat, const GameConfig& config) {
+    const bool first = (seat == Seat::FIRST);
+    switch (config.mode) {
+        case GameMode::HUMAN_VS_AI:
+            return seat == config.humanSeat ? "Humain" : "IA";
+        case GameMode::AI_VS_AI:
+            return first ? "IA 1" : "IA 2";
+        case GameMode::HUMAN_VS_HUMAN:
+            break;
+    }
+    return first ? "Joueur 1" : "Joueur 2";
+}
+
+std::string players(const Game& game, const GameConfig& config) {
+    if (!game.areColorsSettled()) return "à choisir";
+    const int afterOpening = Gomoku::CELL_COUNT;
+    return playerName(game.seatOf(afterOpening, Player::BLACK), config) + " / " +
+           playerName(game.seatOf(afterOpening, Player::WHITE), config);
+}
+
+std::string colorChoice(ColorChoice choice) {
+    switch (choice) {
+        case ColorChoice::BLACK:
+            return "Jouer Noir";
+        case ColorChoice::WHITE:
+            return "Jouer Blanc";
+        case ColorChoice::PLACE_TWO:
+            return "Poser 2 pierres de plus";
+    }
+    return "";
 }
 
 std::string gameMode(GameMode mode) {
@@ -83,6 +109,8 @@ std::string failReason(MoveFailReason reason) {
             return "Règle Pro : premier coup au centre";
         case MoveFailReason::PRO_TOO_CLOSE:
             return "Règle Pro : trop près du centre";
+        case MoveFailReason::COLOR_CHOICE_PENDING:
+            return "Choisissez d'abord une couleur";
         case MoveFailReason::NONE:
             break;
     }
@@ -102,8 +130,9 @@ std::string turn(const Game& game, const GameConfig& config) {
         case GameStatus::PLAYING:
             break;
     }
-    const Player player = game.getCurrentPlayer();
-    return "Tour " + std::to_string(played + 1) + "  ·  " + playerName(player, config) + " (" + colorName(player) + ")";
+    const std::string actor = "Tour " + std::to_string(played + 1) + "  ·  " + playerName(game.getSeatToAct(), config);
+    if (game.getChooser()) return actor + " choisit sa couleur";
+    return actor + " (" + colorName(game.getCurrentPlayer()) + ")";
 }
 
 std::string gameOver(const Game& game) {
@@ -122,12 +151,28 @@ std::string endgameWarning(Player aligner) {
            " gagne.";
 }
 
-std::string openingHint(const Game& game) {
-    if (game.isGameOver() || game.getOpeningRule() != OpeningRule::PRO) return "";
-    if (game.getMoveCount() == 0) return "Noir pose sa première pierre au centre (" + coord(Rules::BOARD_CENTER) + ").";
-    if (game.getMoveCount() == 2)
-        return "Noir pose sa deuxième pierre à " + std::to_string(Rules::PRO_MIN_DISTANCE) +
-               " cases ou plus du centre : hors du carré rouge.";
+std::string openingHint(const Game& game, const GameConfig& config) {
+    const int moves = game.getMoveCount();
+    const OpeningRule rule = game.getOpeningRule();
+    if (game.isGameOver() || rule == OpeningRule::STANDARD) return "";
+    if (rule == OpeningRule::PRO) {
+        if (moves == 0) return "Noir pose sa première pierre au centre (" + coord(Rules::BOARD_CENTER) + ").";
+        if (moves == 2)
+            return "Noir pose sa deuxième pierre à " + std::to_string(Rules::PRO_MIN_DISTANCE) +
+                   " cases ou plus du centre : hors du carré rouge.";
+        return "";
+    }
+    const std::string first = playerName(Seat::FIRST, config), second = playerName(Seat::SECOND, config);
+    if (moves < 3)
+        return first + " pose 3 pierres : noire, blanche, noire. Puis " + second +
+               (rule == OpeningRule::SWAP2
+                    ? " choisit sa couleur, ou pose 2 pierres de plus et laisse " + first + " choisir."
+                    : " choisit sa couleur.");
+    if (const std::optional<Seat> chooser = game.getChooser())
+        return playerName(*chooser, config) + " choisit sa couleur.";
+    if (!game.areColorsSettled())
+        return second + " pose 2 pierres de plus : blanche, puis noire. Puis " + first + " choisit sa couleur.";
+    if (moves <= 5) return "Couleurs choisies (Noir / Blanc) : " + players(game, config) + ".";
     return "";
 }
 

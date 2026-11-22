@@ -19,9 +19,11 @@ std::optional<MoveResult> Session::playHuman(Position pos) {
     return play(pos);
 }
 
+bool Session::chooseColor(ColorChoice choice) { return !isAiTurn() && m_game.choose(choice); }
+
 void Session::undo() {
     while (m_game.undoMove()) {
-        if (!isHumanVsAi() || m_game.getCurrentPlayer() == m_config.humanColor) break;
+        if (m_config.mode != GameMode::HUMAN_VS_AI || !isAiTurn()) break;
     }
     m_lastAiSearch.reset();
     onPositionChanged();
@@ -29,7 +31,7 @@ void Session::undo() {
 
 void Session::redo() {
     while (m_game.redoMove()) {
-        if (!isHumanVsAi() || m_game.isGameOver() || m_game.getCurrentPlayer() == m_config.humanColor) break;
+        if (m_config.mode != GameMode::HUMAN_VS_AI || !isAiTurn()) break;
     }
     m_lastAiSearch.reset();
     onPositionChanged();
@@ -41,6 +43,10 @@ std::optional<MoveResult> Session::update(bool wantAnalysis, bool aiMayPlay) {
     if (!aiMayPlay || !isAiTurn() || !m_analysis) return std::nullopt;
 
     const SearchResult& search = m_analysis->result;
+    if (m_game.getChooser()) {
+        m_game.choose(pickColor(search.scores, m_game.getCurrentPlayer()));
+        return std::nullopt;
+    }
     // Nothing the game accepts among the engine's candidates: play the legal move nearest the centre.
     std::optional<Position> move = bestMove(search.scores);
     if (!move) move = m_game.findLegalMoveNear(Rules::BOARD_CENTER);
@@ -56,7 +62,7 @@ bool Session::needsSearch(bool wantAnalysis) const {
 
 bool Session::isAiTurn() const {
     if (m_game.isGameOver() || m_config.mode == GameMode::HUMAN_VS_HUMAN) return false;
-    return m_config.mode == GameMode::AI_VS_AI || m_game.getCurrentPlayer() != m_config.humanColor;
+    return m_config.mode == GameMode::AI_VS_AI || m_game.getSeatToAct() != m_config.humanSeat;
 }
 
 MoveResult Session::play(Position pos) {
