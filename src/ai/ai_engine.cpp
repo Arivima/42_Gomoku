@@ -1,0 +1,69 @@
+#include "ai/ai_engine.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "core/rules.hpp"
+
+namespace {
+
+constexpr int WEIGHT_ATTACK = 10;
+constexpr int WEIGHT_DEFENSE = 14;  // slightly above attack to favour blocking
+constexpr float WEIGHT_CENTER = 1.5f;
+constexpr std::size_t SUGGESTION_COUNT = 3;
+
+bool byScoreDesc(const MoveScore& a, const MoveScore& b) { return a.score > b.score; }
+
+// `cell` stones directly aligned with `pos` along both senses of `d` (pos itself excluded).
+int countAligned(const Board& board, Position pos, Direction d, Cell cell) {
+    int count = 0;
+    for (int sense : {1, -1})
+        for (int step = 1; step < Gomoku::WIN_LENGTH && board.getCell(pos.moved(d, sense * step)) == cell; ++step)
+            ++count;
+    return count;
+}
+
+// Quadratic in the number of aligned stones, for both attack and defense, plus a small centre bonus.
+int scoreCell(const Board& board, Position pos, Player player) {
+    int score = 0;
+    for (Direction d : DIRECTIONS) {
+        const int own = countAligned(board, pos, d, playerToCell(player));
+        const int opp = countAligned(board, pos, d, playerToCell(opponent(player)));
+        score += own * own * WEIGHT_ATTACK + opp * opp * WEIGHT_DEFENSE;
+    }
+    constexpr float center = (Gomoku::BOARD_SIZE - 1) / 2.f;
+    const float distance = std::hypot(pos.x - center, pos.y - center);
+    return score + static_cast<int>(std::max(0.f, center - distance) * WEIGHT_CENTER);
+}
+
+}  // namespace
+
+MoveScores AiEngine::scoreMoves(const Board& board, Player player) const {
+    MoveScores scores;
+    for (int y = 0; y < Board::SIZE; ++y) {
+        for (int x = 0; x < Board::SIZE; ++x) {
+            const Position pos{x, y};
+            if (Rules::checkMove(board, pos, player) == MoveFailReason::NONE)
+                scores.push_back({pos, scoreCell(board, pos, player)});
+        }
+    }
+    std::stable_sort(scores.begin(), scores.end(), byScoreDesc);
+    return scores;
+}
+
+std::optional<Position> bestMove(const MoveScores& scores) {
+    if (scores.empty()) return std::nullopt;
+    return std::max_element(scores.begin(), scores.end(),
+                            [](const MoveScore& a, const MoveScore& b) { return a.score < b.score; })
+        ->pos;
+}
+
+MoveScores topMoves(const MoveScores& scores, std::size_t count) {
+    MoveScores best = scores;
+    const std::size_t kept = std::min(count, best.size());
+    std::partial_sort(best.begin(), best.begin() + static_cast<std::ptrdiff_t>(kept), best.end(), byScoreDesc);
+    best.resize(kept);
+    return best;
+}
+
+MoveScores selectSuggestions(const MoveScores& scores) { return topMoves(scores, SUGGESTION_COUNT); }

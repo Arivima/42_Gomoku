@@ -2,49 +2,123 @@
 
 #include <gtest/gtest.h>
 
-// Endgame tests: draw detection and the canBreakByCapture endgame-pending path.
-//
-// Known implementation note:
-//   canBreakByCapture() always returns false for solid 5-in-a-row alignments because
-//   the flanking check requires one side of each interior pair to be empty, but that
-//   cell is always occupied by the aligning player's own line. The endgame-pending
-//   branch in makeMove is therefore currently unreachable, and every 5+ alignment
-//   wins immediately. The DISABLED_ tests below document the intended behaviour.
+#include "test_helpers.hpp"
+
+// Endgame capture rule (subject):
+//  - a five wins only if the opponent cannot break it by capturing a pair;
+//  - if the opponent already has 8 captured stones and can capture one more pair, they win by capture.
+// When either is possible, the opponent gets exactly one turn to do it.
 
 class GameEndgameTest : public ::testing::Test {
 protected:
-    Game game;
+    Board board;
+
+    // Black has (5,9)..(8,9) and plays (9,9) for five. B(7,10) forms a vertical pair with
+    // B(7,9) flanked by W(7,8): White can play (7,11) to capture it and break the five.
+    void setUpBreakableFive() {
+        place(board, Player::BLACK, {{5, 9}, {6, 9}, {7, 9}, {8, 9}, {7, 10}});
+        place(board, Player::WHITE, {{7, 8}});
+    }
 };
 
-// Board completely filled with no winner → DRAW.
-// Fill 360 cells with WHITE via placeStone, leave (0,0) for BLACK's makeMove.
-// BLACK ends up with 1 stone → no alignment win. Board is full → DRAW.
 TEST_F(GameEndgameTest, FullBoard_Draw) {
-    GomokuBoard& b = game.getBoard();
-    for (int y = 0; y < GomokuBoard::BOARD_SIZE; ++y)
-        for (int x = 0; x < GomokuBoard::BOARD_SIZE; ++x)
-            if (x != 0 || y != 0) b.placeStone(x, y, Player::WHITE);
-    auto result = game.makeMove({0, 0});  // BLACK plays last cell
-    EXPECT_TRUE(result.success);
+    for (int y = 0; y < Board::SIZE; ++y)
+        for (int x = 0; x < Board::SIZE; ++x)
+            if (x != 0 || y != 0) board.setCell({x, y}, Cell::WHITE);
+    Game game(board);
+
+    auto result = game.makeMove({0, 0});
+
+    EXPECT_TRUE(result.success());
     EXPECT_EQ(game.getStatus(), GameStatus::DRAW);
 }
 
-// The responder (during what should be an endgame turn) can win by capture
-// if they reach 10 stones. This path goes through the endgame-pending branch.
-// Currently dead code due to canBreakByCapture bug — test documents intended behaviour.
-TEST_F(GameEndgameTest, DISABLED_ResponderWinsByCapture_IntendedBehaviour) {
-    // This test is disabled because the endgame-pending branch is unreachable.
-    // When canBreakByCapture is fixed, enable this test.
-    //
-    // Scenario:
-    //   1. B aligns 5 in a breakable position → endgamePending=true, W responds.
-    //   2. W's response move gives W 10 captures → W wins by capture.
-    //   Expected: game.getStatus() == GameStatus::WHITE_WINS with byCaptureWin=true.
-    GTEST_SKIP() << "canBreakByCapture() returns false for all solid alignments — endgame path unreachable";
+TEST_F(GameEndgameTest, BreakableFive_GivesOpponentOneTurn) {
+    setUpBreakableFive();
+    Game game(board);
+
+    auto result = game.makeMove({9, 9});
+
+    EXPECT_TRUE(result.endgameCaptureActive);
+    EXPECT_TRUE(game.isEndgamePending());
+    EXPECT_EQ(game.getStatus(), GameStatus::PLAYING);
+    EXPECT_EQ(game.getCurrentPlayer(), Player::WHITE);
 }
 
-// When endgame is pending and opponent cannot break the line, the aligning player wins.
-// Currently dead code — documents intended behaviour.
-TEST_F(GameEndgameTest, DISABLED_OpponentFailsToBreak_AlignerWins_IntendedBehaviour) {
-    GTEST_SKIP() << "canBreakByCapture() returns false for all solid alignments — endgame path unreachable";
+TEST_F(GameEndgameTest, OpponentBreaksFive_GameContinues) {
+    setUpBreakableFive();
+    Game game(board);
+    game.makeMove({9, 9});
+
+    auto result = game.makeMove({7, 11});  // W captures (7,10)(7,9)
+
+    EXPECT_TRUE(result.captureOccurred);
+    EXPECT_FALSE(game.isEndgamePending());
+    EXPECT_EQ(game.getStatus(), GameStatus::PLAYING);
+    EXPECT_EQ(game.getBoard().getCell({7, 9}), Cell::EMPTY);
+    EXPECT_EQ(game.getCurrentPlayer(), Player::BLACK);
+}
+
+TEST_F(GameEndgameTest, OpponentDoesNotBreak_AlignerWins) {
+    setUpBreakableFive();
+    Game game(board);
+    game.makeMove({9, 9});
+
+    game.makeMove({0, 0});  // W plays elsewhere
+
+    EXPECT_EQ(game.getStatus(), GameStatus::BLACK_WINS);
+    ASSERT_TRUE(game.getWinInfo().has_value());
+    EXPECT_EQ(game.getWinInfo()->stones.size(), 5u);
+}
+
+// White already has 8 captured stones: any capture makes 10, even one that leaves the five intact.
+TEST_F(GameEndgameTest, OpponentWithEightCaptures_WinsByCapture) {
+    board.addCaptures(Player::WHITE, 8);
+    place(board, Player::BLACK, {{5, 9}, {6, 9}, {7, 9}, {8, 9}, {2, 2}, {3, 2}});
+    place(board, Player::WHITE, {{1, 2}});
+    Game game(board);
+
+    auto aligned = game.makeMove({9, 9});
+    EXPECT_TRUE(aligned.endgameCaptureActive);
+
+    game.makeMove({4, 2});  // W captures (2,2)(3,2) → 10
+
+    EXPECT_EQ(game.getStatus(), GameStatus::WHITE_WINS);
+    ASSERT_TRUE(game.getWinInfo().has_value());
+    EXPECT_TRUE(game.getWinInfo()->byCaptureWin);
+}
+
+// A five with no possible answer wins at once.
+TEST_F(GameEndgameTest, UnbreakableFive_WinsImmediately) {
+    place(board, Player::BLACK, {{5, 9}, {6, 9}, {7, 9}, {8, 9}});
+    place(board, Player::WHITE, {{0, 0}, {18, 18}});
+    Game game(board);
+
+    auto result = game.makeMove({9, 9});
+
+    EXPECT_FALSE(result.endgameCaptureActive);
+    EXPECT_EQ(game.getStatus(), GameStatus::BLACK_WINS);
+}
+
+TEST_F(GameEndgameTest, UndoRestoresPendingState) {
+    setUpBreakableFive();
+    Game game(board);
+    game.makeMove({9, 9});
+    game.makeMove({7, 11});
+
+    game.undoMove();  // back to White's answer turn
+    EXPECT_TRUE(game.isEndgamePending());
+    EXPECT_EQ(game.getCurrentPlayer(), Player::WHITE);
+    EXPECT_EQ(game.getBoard().getCell({7, 9}), Cell::BLACK);
+
+    game.undoMove();  // before the five
+    EXPECT_FALSE(game.isEndgamePending());
+    EXPECT_EQ(game.getCurrentPlayer(), Player::BLACK);
+    EXPECT_EQ(game.getBoard().getCell({9, 9}), Cell::EMPTY);
+
+    game.redoMove();
+    game.redoMove();
+    EXPECT_FALSE(game.isEndgamePending());
+    EXPECT_EQ(game.getCurrentPlayer(), Player::BLACK);
+    EXPECT_EQ(game.getBoard().getCell({7, 9}), Cell::EMPTY);
 }

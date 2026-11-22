@@ -1,0 +1,168 @@
+#include "core/rules.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace {
+
+constexpr int OPEN_FOUR_LENGTH = 4;
+
+bool isEmptyCell(const Board& board, Position pos) { return pos.isValid() && board.getCell(pos) == Cell::EMPTY; }
+
+// The run of `own` stones containing `pos` along `d`, given as [-back, +forward] step counts.
+// `cellAt` lets callers read the board with extra virtual stones.
+template <typename CellAt>
+std::pair<int, int> runBounds(Position pos, Direction d, Cell own, CellAt cellAt) {
+    int back = 0;
+    while (cellAt(pos.moved(d, -(back + 1))) == own) ++back;
+    int forward = 0;
+    while (cellAt(pos.moved(d, forward + 1)) == own) ++forward;
+    return {back, forward};
+}
+
+// With virtual stones at `pos` and `pos + k*d`: do they sit in a run of exactly four
+// with an empty cell at both ends?
+bool makesOpenFour(const Board& board, Position pos, Direction d, int k, Cell own) {
+    const Position extra = pos.moved(d, k);
+    auto cellAt = [&](Position p) { return (p == pos || p == extra) ? own : board.getCell(p); };
+    const auto [back, forward] = runBounds(pos, d, own, cellAt);
+    if (back + 1 + forward != OPEN_FOUR_LENGTH) return false;
+    if (k < -back || k > forward) return false;
+    return isEmptyCell(board, pos.moved(d, -back - 1)) && isEmptyCell(board, pos.moved(d, forward + 1));
+}
+
+// Does playing `pos` give a free-three along `d`?
+bool formsFreeThree(const Board& board, Position pos, Direction d, Cell own) {
+    for (int k = -OPEN_FOUR_LENGTH; k <= OPEN_FOUR_LENGTH; ++k) {
+        if (k != 0 && isEmptyCell(board, pos.moved(d, k)) && makesOpenFour(board, pos, d, k, own)) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+namespace Rules {
+
+MoveFailReason checkMove(const Board& board, Position pos, Player player) {
+    if (!pos.isValid()) return MoveFailReason::OUT_OF_BOUNDS;
+    if (board.getCell(pos) != Cell::EMPTY) return MoveFailReason::OCCUPIED;
+    // A double-three is allowed when the same move captures (subject, "Free-threes").
+    if (findCaptures(board, pos, player).empty() && isDoubleThree(board, pos, player))
+        return MoveFailReason::DOUBLE_THREE;
+    return MoveFailReason::NONE;
+}
+
+std::vector<Position> applyMove(Board& board, Position pos, Player player) {
+    std::vector<Position> captured = findCaptures(board, pos, player);
+    board.setCell(pos, playerToCell(player));
+    for (Position stone : captured) board.setCell(stone, Cell::EMPTY);
+    board.addCaptures(player, static_cast<int>(captured.size()));
+    return captured;
+}
+
+void revertMove(Board& board, Position pos, Player player, const std::vector<Position>& captured) {
+    const Cell opponentCell = playerToCell(opponent(player));
+    for (Position stone : captured) board.setCell(stone, opponentCell);
+    board.addCaptures(player, -static_cast<int>(captured.size()));
+    board.setCell(pos, Cell::EMPTY);
+}
+
+std::vector<Position> findCaptures(const Board& board, Position pos, Player player) {
+    const Cell own = playerToCell(player);
+    const Cell opp = playerToCell(opponent(player));
+    std::vector<Position> captured;
+    for (Direction d : DIRECTIONS) {
+        for (int sense : {1, -1}) {
+            const Direction s{d.dx * sense, d.dy * sense};
+            if (board.getCell(pos.moved(s, 1)) == opp && board.getCell(pos.moved(s, 2)) == opp &&
+                board.getCell(pos.moved(s, 3)) == own) {
+                captured.push_back(pos.moved(s, 1));
+                captured.push_back(pos.moved(s, 2));
+            }
+        }
+    }
+    return captured;
+}
+
+bool isDoubleThree(const Board& board, Position pos, Player player) {
+    const Cell own = playerToCell(player);
+    const auto freeThrees = std::count_if(DIRECTIONS.begin(), DIRECTIONS.end(),
+                                          [&](Direction d) { return formsFreeThree(board, pos, d, own); });
+    return freeThrees >= 2;
+}
+
+std::optional<Line> findFiveThrough(const Board& board, Position pos, Player player) {
+    const Cell own = playerToCell(player);
+    if (board.getCell(pos) != own) return std::nullopt;
+    for (Direction d : DIRECTIONS) {
+        const auto [back, forward] = runBounds(pos, d, own, [&](Position p) { return board.getCell(p); });
+        if (back + 1 + forward < Gomoku::WIN_LENGTH) continue;
+        Line line;
+        for (int k = -back; k <= forward; ++k) line.push_back(pos.moved(d, k));
+        return line;
+    }
+    return std::nullopt;
+}
+
+std::optional<Line> findFive(const Board& board, Player player) {
+    for (int y = 0; y < Board::SIZE; ++y)
+        for (int x = 0; x < Board::SIZE; ++x)
+            if (auto line = findFiveThrough(board, {x, y}, player)) return line;
+    return std::nullopt;
+}
+
+bool hasEndgameCapture(const Board& board, Player defender) {
+    const Player aligner = opponent(defender);
+    for (int y = 0; y < Board::SIZE; ++y) {
+        for (int x = 0; x < Board::SIZE; ++x) {
+            const Position pos{x, y};
+            if (board.getCell(pos) != Cell::EMPTY || findCaptures(board, pos, defender).empty()) continue;
+            Board after = board;
+            applyMove(after, pos, defender);
+            if (after.getCaptures(defender) >= Gomoku::CAPTURE_WIN || !findFive(after, aligner)) return true;
+        }
+    }
+    return false;
+}
+
+std::vector<Position> findThreats(const Board& board, Player perspective) {
+    const Cell opp = playerToCell(opponent(perspective));
+    std::vector<Position> threats;
+    auto addRun = [&](Position start, Direction d, int length) {
+        for (int k = 0; k < length; ++k) {
+            const Position p = start.moved(d, k);
+            if (std::find(threats.begin(), threats.end(), p) == threats.end()) threats.push_back(p);
+        }
+    };
+
+    for (int y = 0; y < Board::SIZE; ++y) {
+        for (int x = 0; x < Board::SIZE; ++x) {
+            const Position start{x, y};
+            const Cell cell = board.getCell(start);
+            if (cell == Cell::EMPTY) continue;
+
+            for (Direction d : DIRECTIONS) {
+                const Position before = start.moved(d, -1);
+                if (board.getCell(before) == cell) continue;  // not the start of a run
+                int length = 1;
+                while (board.getCell(start.moved(d, length)) == cell) ++length;
+                const Position after = start.moved(d, length);
+                const bool openBefore = isEmptyCell(board, before);
+                const bool openAfter = isEmptyCell(board, after);
+
+                if (cell == opp) {
+                    const bool openThree = length == 3 && openBefore && openAfter;
+                    const bool openFour = length == 4 && (openBefore || openAfter);
+                    if (openThree || openFour) addRun(start, d, length);
+                } else {
+                    const bool capturable = length == 2 && ((board.getCell(before) == opp && openAfter) ||
+                                                            (openBefore && board.getCell(after) == opp));
+                    if (capturable) addRun(start, d, length);
+                }
+            }
+        }
+    }
+    return threats;
+}
+
+}  // namespace Rules

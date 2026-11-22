@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "core/game.hpp"
+#include "test_helpers.hpp"
 
 class GameValidityTest : public ::testing::Test {
 protected:
@@ -9,102 +10,73 @@ protected:
 
 // --- makeMove rejections ---
 
-TEST_F(GameValidityTest, OutOfBounds_NegativeX) {
-    auto r = game.makeMove({-1, 9});
-    EXPECT_FALSE(r.success);
-    EXPECT_EQ(r.failReason, MoveFailReason::OUT_OF_BOUNDS);
+TEST_F(GameValidityTest, OutOfBounds) {
+    for (Position pos : {Position{-1, 9}, Position{9, -1}, Position{19, 9}, Position{9, 19}}) {
+        auto r = game.makeMove(pos);
+        EXPECT_FALSE(r.success());
+        EXPECT_EQ(r.failReason, MoveFailReason::OUT_OF_BOUNDS);
+    }
     EXPECT_EQ(game.getStatus(), GameStatus::PLAYING);
-}
-
-TEST_F(GameValidityTest, OutOfBounds_NegativeY) {
-    auto r = game.makeMove({9, -1});
-    EXPECT_FALSE(r.success);
-    EXPECT_EQ(r.failReason, MoveFailReason::OUT_OF_BOUNDS);
-}
-
-TEST_F(GameValidityTest, OutOfBounds_TooLargeX) {
-    auto r = game.makeMove({19, 9});
-    EXPECT_FALSE(r.success);
-    EXPECT_EQ(r.failReason, MoveFailReason::OUT_OF_BOUNDS);
-}
-
-TEST_F(GameValidityTest, OutOfBounds_TooLargeY) {
-    auto r = game.makeMove({9, 19});
-    EXPECT_FALSE(r.success);
-    EXPECT_EQ(r.failReason, MoveFailReason::OUT_OF_BOUNDS);
 }
 
 TEST_F(GameValidityTest, Occupied_SameCell) {
     game.makeMove({9, 9});  // B
-    game.makeMove({9, 0});  // W — now it's B's turn
+    game.makeMove({9, 0});  // W
 
-    auto r = game.makeMove({9, 9});  // B tries occupied cell
-    EXPECT_FALSE(r.success);
+    auto r = game.makeMove({9, 9});
+
+    EXPECT_FALSE(r.success());
     EXPECT_EQ(r.failReason, MoveFailReason::OCCUPIED);
 }
 
 TEST_F(GameValidityTest, LegalMove_EmptyBoard) {
     auto r = game.makeMove({9, 9});
 
-    EXPECT_TRUE(r.success);
+    EXPECT_TRUE(r.success());
     EXPECT_EQ(r.failReason, MoveFailReason::NONE);
     EXPECT_EQ(game.getBoard().getCell({9, 9}), Cell::BLACK);
+    EXPECT_EQ(game.getCurrentPlayer(), Player::WHITE);
 }
 
-// A failed move does not switch the current player.
-TEST_F(GameValidityTest, FailedMove_DoesNotSwitchPlayer) {
-    EXPECT_EQ(game.getBoard().getCurrentPlayer(), Player::BLACK);
+TEST_F(GameValidityTest, FailedMove_ChangesNothing) {
+    game.makeMove({-1, 0});
+    EXPECT_EQ(game.getCurrentPlayer(), Player::BLACK);
+    EXPECT_TRUE(game.getMoveHistory().empty());
 
-    game.makeMove({-1, 0});  // out of bounds
-
-    EXPECT_EQ(game.getBoard().getCurrentPlayer(), Player::BLACK);
+    game.makeMove({9, 9});
+    game.makeMove({9, 9});  // occupied
+    EXPECT_EQ(game.getCurrentPlayer(), Player::WHITE);
+    EXPECT_EQ(game.getMoveHistory().size(), 1u);
 }
 
-// A failed move does not increment the move count.
-TEST_F(GameValidityTest, FailedMove_DoesNotIncrementMoveCount) {
-    game.makeMove({-1, 0});  // out of bounds
-    EXPECT_EQ(game.getBoard().getMoveCount(), 0);
-
-    game.makeMove({9, 9});  // occupied after being placed... wait, board empty. This succeeds.
-    EXPECT_EQ(game.getBoard().getMoveCount(), 1);
-
-    game.makeMove({9, 9});                         // occupied now
-    EXPECT_EQ(game.getBoard().getMoveCount(), 1);  // still 1
-}
-
-// --- checkMoveValidity (const query, does not change state) ---
+// --- checkMoveValidity (read-only query) ---
 
 TEST_F(GameValidityTest, CheckValidity_OutOfBounds) {
     EXPECT_EQ(game.checkMoveValidity({-1, 9}), MoveFailReason::OUT_OF_BOUNDS);
-    EXPECT_EQ(game.checkMoveValidity({9, -1}), MoveFailReason::OUT_OF_BOUNDS);
-    EXPECT_EQ(game.checkMoveValidity({19, 9}), MoveFailReason::OUT_OF_BOUNDS);
     EXPECT_EQ(game.checkMoveValidity({9, 19}), MoveFailReason::OUT_OF_BOUNDS);
 }
 
 TEST_F(GameValidityTest, CheckValidity_Occupied) {
-    game.getBoard().placeStone({9, 9}, Player::BLACK);
+    game.makeMove({9, 9});
     EXPECT_EQ(game.checkMoveValidity({9, 9}), MoveFailReason::OCCUPIED);
 }
 
 TEST_F(GameValidityTest, CheckValidity_DoubleThree) {
-    game.getBoard().placeStone({7, 9}, Player::BLACK);
-    game.getBoard().placeStone({8, 9}, Player::BLACK);
-    game.getBoard().placeStone({9, 7}, Player::BLACK);
-    game.getBoard().placeStone({9, 8}, Player::BLACK);
+    Board board;
+    place(board, Player::BLACK, {{7, 9}, {8, 9}, {9, 7}, {9, 8}});
+    Game setup(board);
 
-    EXPECT_EQ(game.checkMoveValidity({9, 9}), MoveFailReason::DOUBLE_THREE);
+    EXPECT_EQ(setup.checkMoveValidity({9, 9}), MoveFailReason::DOUBLE_THREE);
+    EXPECT_EQ(setup.getBoard().getCell({9, 9}), Cell::EMPTY);
 }
 
 TEST_F(GameValidityTest, CheckValidity_Legal) { EXPECT_EQ(game.checkMoveValidity({9, 9}), MoveFailReason::NONE); }
 
-// checkMoveValidity must not leave side-effects (board unchanged, player unchanged).
-TEST_F(GameValidityTest, CheckValidity_IsNonDestructive) {
-    game.getBoard().placeStone({7, 9}, Player::BLACK);
+TEST_F(GameValidityTest, CheckValidity_GameOver) {
+    Board board;
+    place(board, Player::BLACK, {{5, 9}, {6, 9}, {7, 9}, {8, 9}});
+    Game finished(board);
+    finished.makeMove({9, 9});
 
-    EXPECT_EQ(game.checkMoveValidity({9, 9}), MoveFailReason::NONE);
-
-    // Board state must be exactly as before the call
-    EXPECT_EQ(game.getBoard().getMoveCount(), 1);
-    EXPECT_EQ(game.getBoard().getCurrentPlayer(), Player::BLACK);
-    EXPECT_EQ(game.getBoard().getCell({9, 9}), Cell::EMPTY);
+    EXPECT_EQ(finished.checkMoveValidity({0, 0}), MoveFailReason::GAME_OVER);
 }
