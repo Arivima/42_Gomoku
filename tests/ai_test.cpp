@@ -5,10 +5,10 @@
 #include "ai/ai_engine.hpp"
 #include "test_helpers.hpp"
 
-// The move-selection helpers work on any scored list, whatever engine produced it.
+// The move-selection helpers work on a list sorted best first, as the engine returns it.
 
-TEST(MoveSelectionTest, BestMove_PicksHighestScore) {
-    const MoveScores scores{{{1, 1}, 5}, {{2, 2}, 42}, {{3, 3}, -7}};
+TEST(MoveSelectionTest, BestMove_IsTheFirstOne) {
+    const MoveScores scores{{{2, 2}, 42}, {{1, 1}, 5}, {{3, 3}, -7}};
     auto best = bestMove(scores);
     ASSERT_TRUE(best.has_value());
     EXPECT_EQ(*best, (Position{2, 2}));
@@ -16,8 +16,8 @@ TEST(MoveSelectionTest, BestMove_PicksHighestScore) {
 
 TEST(MoveSelectionTest, BestMove_EmptyList) { EXPECT_FALSE(bestMove({}).has_value()); }
 
-TEST(MoveSelectionTest, TopMoves_SortedAndTruncated) {
-    const MoveScores scores{{{0, 0}, 1}, {{1, 0}, 9}, {{2, 0}, 5}, {{3, 0}, 7}};
+TEST(MoveSelectionTest, TopMoves_KeepsTheFirstOnes) {
+    const MoveScores scores{{{1, 0}, 9}, {{3, 0}, 7}, {{2, 0}, 5}, {{0, 0}, 1}};
     auto top = topMoves(scores, 2);
     ASSERT_EQ(top.size(), 2u);
     EXPECT_EQ(top[0].score, 9);
@@ -30,7 +30,7 @@ TEST(MoveSelectionTest, TopMoves_FewerThanRequested) {
 }
 
 TEST(MoveSelectionTest, SelectSuggestions_WithinTenPercentOfTheBest) {
-    const MoveScores scores{{{0, 0}, 89}, {{1, 0}, 100}, {{2, 0}, 91}, {{3, 0}, 50}, {{4, 0}, 95}};
+    const MoveScores scores{{{1, 0}, 100}, {{4, 0}, 95}, {{2, 0}, 91}, {{0, 0}, 89}, {{3, 0}, 50}};
     auto suggestions = selectSuggestions(scores);
     ASSERT_EQ(suggestions.size(), 3u);
     EXPECT_EQ(suggestions[0].score, 100);
@@ -43,7 +43,7 @@ TEST(MoveSelectionTest, SelectSuggestions_AtMostFive) {
 }
 
 TEST(MoveSelectionTest, SelectSuggestions_NegativeScores) {
-    const MoveScores scores{{{0, 0}, -100}, {{1, 0}, -111}, {{2, 0}, -105}};
+    const MoveScores scores{{{0, 0}, -100}, {{2, 0}, -105}, {{1, 0}, -111}};
     auto suggestions = selectSuggestions(scores);
     ASSERT_EQ(suggestions.size(), 2u);
     EXPECT_EQ(suggestions[1].score, -105);

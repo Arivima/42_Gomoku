@@ -78,9 +78,10 @@ struct UIState {
     std::optional<Position> hoverPos;  // empty cell under the mouse
     bool showGhost = false;            // a human is to play: preview their stone at hoverPos
     Player currentPlayer = Player::BLACK;
-    bool showProZone = false;  // Pro opening, Black's second stone: the square it must stay out of
-    MoveScores heatMap;        // debug: score of every scored move
-    MoveScores topCandidates;  // debug: best moves, ranked
+    bool showProZone = false;         // Pro opening, Black's second stone: the square it must stay out of
+    MoveScores heatMap;               // debug: score of every scored move
+    MoveScores topCandidates;         // debug: best moves, ranked
+    std::vector<Stone> expectedLine;  // debug: the moves the AI expects from both players, numbered from 1
 
     // Side panel
     std::string turnLabel;

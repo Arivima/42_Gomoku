@@ -132,3 +132,23 @@ TEST(SearchTest, TranspositionTableSavesWork) {
     EXPECT_EQ(a.front().score, b.front().score);
     EXPECT_LT(second.nodes * 10, first.nodes);
 }
+
+TEST(SearchTest, ExpectedLineStartsWithTheBestMoveAndAlternates) {
+    Board board;
+    place(board, Player::BLACK, {{9, 9}, {10, 10}, {8, 10}});
+    place(board, Player::WHITE, {{9, 10}, {10, 9}, {8, 8}});
+    SearchProgress progress;
+    TranspositionTable table;
+    Search search(board, Player::BLACK, progress, table);
+
+    const MoveScores scores = search.scoreMoves(4);
+    const std::vector<Position> line = search.expectedLine();
+
+    ASSERT_GE(line.size(), 2u);
+    EXPECT_LE(line.size(), 4u);
+    EXPECT_EQ(line.front(), scores.front().pos);
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        EXPECT_EQ(board.getCell(line[i]), Cell::EMPTY);
+        for (std::size_t j = 0; j < i; ++j) EXPECT_NE(line[i], line[j]);
+    }
+}

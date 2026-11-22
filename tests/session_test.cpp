@@ -234,6 +234,9 @@ TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
     const Session::SearchResult* search = session.getLastAiSearch();
     ASSERT_NE(search, nullptr);
     EXPECT_EQ(search->depth, FAST.maxDepth);
+    EXPECT_EQ(search->player, Player::WHITE);
+    ASSERT_FALSE(search->line.empty());
+    EXPECT_EQ(search->line.front(), session.getGame().getMoveHistory().back().pos);
     EXPECT_EQ(session.getGame().getMoveHistory().back().pos, *bestMove(search->scores));
 
     session.undo();

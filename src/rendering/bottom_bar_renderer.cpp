@@ -71,8 +71,9 @@ void drawLegend(const RenderContext& ctx, const UIState& state, float centerY) {
     };
     if (state.showProZone) items.push_back({Glyph::SQUARE, p.ringForbidden, "zone interdite (Pro)"});
     if (state.debugEnabled) {
-        items.push_back({Glyph::DISC, p.candidateBadge, "top 5 IA"});
-        items.push_back({Glyph::HEAT, sf::Color::Transparent, "score IA faible / fort"});
+        items.push_back({Glyph::DISC, p.candidateBadge, "top 5"});
+        items.push_back({Glyph::HEAT, sf::Color::Transparent, "score faible / fort"});
+        items.push_back({Glyph::DISC, withAlpha(p.stoneWhite, 150), "ligne prévue"});
     }
 
     float x = PADDING_X;

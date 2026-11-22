@@ -23,6 +23,8 @@ public:
         float ms = 0.f;
         int depth = 0;
         long long nodes = 0;
+        std::vector<Position> line;    // the moves the search expects, starting with its best one
+        Player player = Player::NONE;  // who was to move
     };
 
     // Snapshot of the search running on the current position (debug view, refreshed every frame).

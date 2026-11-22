@@ -36,6 +36,10 @@ public:
     // The same at one fixed depth, without time limit.
     MoveScores scoreMoves(int depth);
 
+    // After a search: the moves it expects both players to play, starting with its best move.
+    // Read back from the transposition table, which holds the best move of each position.
+    std::vector<Position> expectedLine();
+
 private:
     const Board& m_rootBoard;  // for the legality of the root moves (double-three)
     const Player m_player;
@@ -45,6 +49,7 @@ private:
     std::vector<RatedMove> m_rootMoves;  // best first, reordered after each pass
     std::chrono::steady_clock::time_point m_deadline = std::chrono::steady_clock::time_point::max();
     bool m_aborted = false;  // out of time or asked to stop: the current pass is dropped
+    int m_depth = 0;         // depth of the last complete pass
 
     bool searchRoot(int depth);
     MoveScores rootScores() const;

@@ -5,23 +5,16 @@
 
 #include "ai/search.hpp"
 
-namespace {
-
-bool byScoreDesc(const MoveScore& a, const MoveScore& b) { return a.score > b.score; }
-
-}  // namespace
-
 AiEngine::AiEngine(SearchLimits limits) : m_limits(limits), m_table(std::make_shared<TranspositionTable>()) {}
 
-MoveScores AiEngine::scoreMoves(const Board& board, Player player, SearchProgress& progress) const {
-    return Search(board, player, progress, *m_table).run(m_limits);
+SearchOutcome AiEngine::search(const Board& board, Player player, SearchProgress& progress) const {
+    Search search(board, player, progress, *m_table);
+    MoveScores scores = search.run(m_limits);
+    return {std::move(scores), search.expectedLine()};
 }
 
 std::optional<Position> bestMove(const MoveScores& scores) {
-    if (scores.empty()) return std::nullopt;
-    return std::max_element(scores.begin(), scores.end(),
-                            [](const MoveScore& a, const MoveScore& b) { return a.score < b.score; })
-        ->pos;
+    return scores.empty() ? std::nullopt : std::optional<Position>(scores.front().pos);
 }
 
 ColorChoice pickColor(const MoveScores& scores, Player toMove) {
@@ -31,11 +24,7 @@ ColorChoice pickColor(const MoveScores& scores, Player toMove) {
 }
 
 MoveScores topMoves(const MoveScores& scores, std::size_t count) {
-    MoveScores best = scores;
-    const std::size_t kept = std::min(count, best.size());
-    std::partial_sort(best.begin(), best.begin() + static_cast<std::ptrdiff_t>(kept), best.end(), byScoreDesc);
-    best.resize(kept);
-    return best;
+    return MoveScores(scores.begin(), scores.begin() + static_cast<std::ptrdiff_t>(std::min(count, scores.size())));
 }
 
 MoveScores selectSuggestions(const MoveScores& scores) {

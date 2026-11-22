@@ -19,6 +19,7 @@ constexpr unsigned LABEL_FONT_SIZE = 14u;
 constexpr unsigned SMALL_FONT_SIZE = 10u;  // move numbers, candidate ranks
 constexpr unsigned CAPTURE_MARK_FONT_SIZE = 26u;
 constexpr std::uint8_t GHOST_ALPHA = 100;
+constexpr std::uint8_t EXPECTED_ALPHA = 150;
 constexpr float RING_RADIUS = STONE_RADIUS + 1.f;
 constexpr float RING_THICKNESS = 3.f;
 constexpr float HEAT_DOT_RADIUS = STONE_RADIUS * 0.65f;
@@ -87,6 +88,27 @@ void drawHeatMap(const RenderContext& ctx, const UIState& state) {
     for (std::size_t rank = 0; rank < state.topCandidates.size(); ++rank)
         Draw::centeredText(ctx, std::to_string(rank + 1), SMALL_FONT_SIZE, boardToScreen(state.topCandidates[rank].pos),
                            ctx.palette.candidateText);
+}
+
+// Debug: the line of play the AI expects, as see-through numbered stones on the cells still empty
+// (against the AI, its first move has already been played).
+void drawExpectedLine(const RenderContext& ctx, const UIState& state) {
+    const auto isFree = [&](const UIState::Stone& step) {
+        return std::none_of(state.stones.begin(), state.stones.end(),
+                            [&](const UIState::Stone& stone) { return stone.pos == step.pos; });
+    };
+    ShapeBatch shapes;
+    for (const UIState::Stone& step : state.expectedLine) {
+        if (!isFree(step)) continue;
+        sf::Color ghost = step.player == Player::BLACK ? ctx.palette.stoneBlack : ctx.palette.stoneWhite;
+        ghost.a = EXPECTED_ALPHA;
+        shapes.disc(boardToScreen(step.pos), STONE_RADIUS, ghost);
+    }
+    shapes.draw(ctx);
+    for (const UIState::Stone& step : state.expectedLine)
+        if (isFree(step))
+            Draw::centeredText(ctx, std::to_string(step.moveNumber), SMALL_FONT_SIZE, boardToScreen(step.pos),
+                               step.player == Player::BLACK ? ctx.palette.stoneWhite : ctx.palette.stoneBlack);
 }
 
 sf::Color overlayColor(const Palette& p, UIState::OverlayKind kind) {
@@ -159,6 +181,7 @@ void drawBoard(const RenderContext& ctx, const UIState& state) {
     drawCoordinates(ctx);
     drawMoveNumbers(ctx, state);
     drawHeatMap(ctx, state);
+    drawExpectedLine(ctx, state);
     drawProZone(ctx, state);
     drawOverlays(ctx, state);
     drawHover(ctx, state);

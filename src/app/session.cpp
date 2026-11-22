@@ -117,8 +117,9 @@ void Session::startSearch() {
     m_search = std::async(std::launch::async, [ai = m_ai, board = m_game.getBoard(), player = m_game.getCurrentPlayer(),
                                                version = m_positionVersion, progress = m_progress] {
         const auto start = Clock::now();
-        MoveScores scores = ai.scoreMoves(board, player, *progress);
+        SearchOutcome found = ai.search(board, player, *progress);
         const float ms = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
-        return Search{version, {std::move(scores), ms, progress->depth, progress->nodes}};
+        return Search{version,
+                      {std::move(found.scores), ms, progress->depth, progress->nodes, std::move(found.line), player}};
     });
 }

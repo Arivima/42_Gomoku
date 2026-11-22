@@ -42,7 +42,7 @@ MoveScores Search::run(SearchLimits limits) {
         completed = depth;
         m_progress.publishBest(scores.front().pos, scores.front().score);
     }
-    m_progress.depth = completed;  // the depth of the answer, not of an interrupted pass
+    m_progress.depth = m_depth = completed;  // the depth of the answer, not of an interrupted pass
     return scores;
 }
 
@@ -50,7 +50,7 @@ MoveScores Search::scoreMoves(int depth) {
     if (m_rootBoard.getStoneCount() == 0) return {{Rules::BOARD_CENTER, 0}};
     const MoveList moves = legalRootMoves();
     m_rootMoves.assign(moves.begin(), moves.end());
-    m_progress.depth = depth;
+    m_progress.depth = m_depth = depth;
     searchRoot(depth);
     const MoveScores scores = rootScores();
     if (!scores.empty()) m_progress.publishBest(scores.front().pos, scores.front().score);
@@ -74,6 +74,24 @@ bool Search::searchRoot(int depth) {
                      [](const RatedMove& a, const RatedMove& b) { return a.score > b.score; });
     m_rootMoves = std::move(searched);
     return true;
+}
+
+std::vector<Position> Search::expectedLine() {
+    if (m_rootMoves.empty())
+        return m_rootBoard.getStoneCount() == 0 ? std::vector{Rules::BOARD_CENTER} : std::vector<Position>{};
+    std::vector<Position> line;
+    std::vector<SearchBoard::Move> played;
+    int color = SearchBoard::colorOf(m_player);
+    int index = m_rootMoves.front().index;
+    while (index >= 0 && m_board.at(index) == SearchBoard::EMPTY && static_cast<int>(line.size()) < m_depth) {
+        line.push_back(SearchBoard::positionOf(index));
+        played.push_back(m_board.place(index, color));
+        color = SearchBoard::opponentOf(color);
+        const TranspositionTable::Entry* entry = m_table.find(m_board.hash(color));
+        index = entry ? entry->move : -1;
+    }
+    for (auto move = played.rbegin(); move != played.rend(); ++move) m_board.undo(*move);
+    return line;
 }
 
 MoveScores Search::rootScores() const {

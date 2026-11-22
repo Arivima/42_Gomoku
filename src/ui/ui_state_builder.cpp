@@ -112,6 +112,9 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     if (debug) {
         state.heatMap = debug->scores;
         state.topCandidates = topMoves(debug->scores, DEBUG_CANDIDATES);
+        for (std::size_t i = 0; i < debug->line.size(); ++i)
+            state.expectedLine.push_back(
+                {debug->line[i], i % 2 == 0 ? debug->player : opponent(debug->player), static_cast<int>(i) + 1});
         state.debugSearch = UIState::SearchInfo{debug->ms, debug->depth, debug->nodes};
     }
     if (const auto live = session.getLiveSearch(); live && view.debugEnabled) {

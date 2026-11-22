@@ -38,12 +38,22 @@ struct SearchLimits {
     int timeMs = 400;
 };
 
-// The AI: scores the best legal moves of a position, best first, with the minimax search
-// (see ai/search.hpp) and fills `progress` as it goes. Scores are for the player to move.
+// What a search found: the best legal moves, best first, with scores for the player to move, and
+// the line of play it expects (its best move, the opponent's best answer, and so on).
+struct SearchOutcome {
+    MoveScores scores;
+    std::vector<Position> line;
+};
+
+// The AI: searches a position with the minimax search (see ai/search.hpp), filling `progress`
+// as it goes.
 class AiEngine {
 public:
     explicit AiEngine(SearchLimits limits = {});
-    MoveScores scoreMoves(const Board& board, Player player, SearchProgress& progress) const;
+    SearchOutcome search(const Board& board, Player player, SearchProgress& progress) const;
+    MoveScores scoreMoves(const Board& board, Player player, SearchProgress& progress) const {
+        return search(board, player, progress).scores;
+    }
 
 private:
     SearchLimits m_limits;
@@ -51,7 +61,9 @@ private:
     std::shared_ptr<class TranspositionTable> m_table;
 };
 
-// The move the AI plays: the highest score. nullopt when there is no legal move.
+// The helpers below take the scores as the engine returns them: best first.
+
+// The move the AI plays: the first one. nullopt when there is no legal move.
 std::optional<Position> bestMove(const MoveScores& scores);
 
 // Swap / Swap2: the color the AI takes, from the scores (best first) of the player to move. It takes
@@ -59,7 +71,7 @@ std::optional<Position> bestMove(const MoveScores& scores);
 // color otherwise. It never asks for two more stones.
 ColorChoice pickColor(const MoveScores& scores, Player toMove);
 
-// The `count` best moves, best first.
+// The `count` best moves.
 MoveScores topMoves(const MoveScores& scores, std::size_t count);
 
 // The moves the coach suggests, best first: those within SUGGESTION_MARGIN_PERCENT of the best score

@@ -218,7 +218,10 @@ float drawDebug(const RenderContext& ctx, const UIState& state, float y) {
                    p.textSecondary);
     }
     const std::size_t rows = (state.topCandidates.size() + 1) / 2;
-    return 2 * ROW_H + rows * DEBUG_ROW_H;
+    std::string line = "Ligne prévue :";
+    for (const UIState::Stone& step : state.expectedLine) line += " " + Labels::coord(step.pos);
+    Draw::text(ctx, line, FONT_SMALL, {PANEL_X, y + 2 * ROW_H + rows * DEBUG_ROW_H + 4.f}, p.text);
+    return 3 * ROW_H + rows * DEBUG_ROW_H;
 }
 
 }  // namespace
