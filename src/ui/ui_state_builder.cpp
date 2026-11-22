@@ -59,6 +59,14 @@ UIState::CellInfo buildCellInfo(const Session& session, Position pos) {
     return {Labels::coord(pos), legal, legal ? "Coup autorisé" : Labels::failReason(reason), score};
 }
 
+// "capture H9 H10" when the move captured, empty otherwise.
+std::string captureEvent(const MoveRecord& move) {
+    if (move.captured.empty()) return "";
+    std::string event = "capture";
+    for (Position pos : move.captured) event += " " + Labels::coord(pos);
+    return event;
+}
+
 std::vector<UIState::HistoryRow> buildHistory(const Session& session) {
     const auto& moves = session.getGame().getMoveHistory();
     std::vector<UIState::HistoryRow> rows;
@@ -67,8 +75,7 @@ std::vector<UIState::HistoryRow> buildHistory(const Session& session) {
         const MoveRecord& move = moves[i];
         rows.push_back({static_cast<int>(i) + 1, Labels::time(move.timestamp),
                         Labels::playerName(move.player, session.getConfig()), Labels::colorName(move.player),
-                        Labels::coord(move.pos),
-                        move.captured.empty() ? "" : "capture " + std::to_string(move.captured.size()) + " pierres"});
+                        Labels::coord(move.pos), captureEvent(move)});
     }
     return rows;
 }

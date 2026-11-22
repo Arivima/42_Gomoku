@@ -28,9 +28,9 @@ constexpr float TURN_STONE_RADIUS = 10.f;
 constexpr float TURN_STONE_X = 20.f;
 
 constexpr float CAPTURE_STONE_RADIUS = 7.f;
-constexpr float CAPTURE_COLUMN = 110.f;
-constexpr float CAPTURE_COLUMN_GAP = 55.f;
-constexpr float CAPTURE_TEXT_OFFSET = 12.f;
+constexpr float CAPTURE_NAME_X = 22.f;
+constexpr float CAPTURE_COUNT_X = 80.f;
+constexpr float CAPTURE_DETAIL_X = 140.f;
 
 constexpr std::array<float, 4> STATS_COLUMNS = {100.f, 170.f, 240.f, 310.f};  // last, min, max, avg
 
@@ -82,16 +82,25 @@ float drawSettings(const RenderContext& ctx, const UIState& state, float y) {
     return 4 * ROW_H;
 }
 
-// Stones captured by each player, next to that player's stone.
+// One row per player: the opponent stones they captured, out of the 10 that win.
 float drawCaptures(const RenderContext& ctx, const UIState& state, float y) {
-    Draw::text(ctx, "Captures", FONT_BODY, {PANEL_X, y}, ctx.palette.text);
-    auto counter = [&](float x, Player player, int count) {
-        Draw::stone(ctx, {x, y + CAPTURE_STONE_RADIUS + 1.f}, CAPTURE_STONE_RADIUS, player);
-        Draw::text(ctx, std::to_string(count), FONT_BODY, {x + CAPTURE_TEXT_OFFSET, y}, ctx.palette.text);
+    const Palette& p = ctx.palette;
+    Draw::text(ctx, "Captures", FONT_BODY, {PANEL_X, y}, p.text);
+    Draw::text(ctx, std::to_string(Gomoku::CAPTURE_WIN) + " pierres = victoire", FONT_SMALL,
+               {PANEL_X + CAPTURE_DETAIL_X, y}, p.textSecondary);
+    auto row = [&](int index, Player capturer, int count) {
+        const float rowY = y + (index + 1) * ROW_H;
+        Draw::stone(ctx, {PANEL_X + CAPTURE_STONE_RADIUS, rowY + CAPTURE_STONE_RADIUS + 2.f}, CAPTURE_STONE_RADIUS,
+                    capturer);
+        Draw::text(ctx, Labels::colorName(capturer), FONT_BODY, {PANEL_X + CAPTURE_NAME_X, rowY}, p.text);
+        Draw::text(ctx, std::to_string(count) + " / " + std::to_string(Gomoku::CAPTURE_WIN), FONT_BODY,
+                   {PANEL_X + CAPTURE_COUNT_X, rowY}, p.text);
+        const std::string captured = capturer == Player::BLACK ? "pierres blanches prises" : "pierres noires prises";
+        Draw::text(ctx, captured, FONT_SMALL, {PANEL_X + CAPTURE_DETAIL_X, rowY + 1.f}, p.textSecondary);
     };
-    counter(PANEL_X + CAPTURE_COLUMN, Player::WHITE, state.whiteCaptures);
-    counter(PANEL_X + CAPTURE_COLUMN + CAPTURE_COLUMN_GAP, Player::BLACK, state.blackCaptures);
-    return ROW_H;
+    row(0, Player::BLACK, state.blackCaptures);
+    row(1, Player::WHITE, state.whiteCaptures);
+    return 3 * ROW_H;
 }
 
 float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
