@@ -1,5 +1,6 @@
 #pragma once
 
+#include <future>
 #include <optional>
 
 #include "ai/ai_engine.hpp"
@@ -9,34 +10,52 @@
 
 // One game as the players experience it: who is human and who is the AI, the AI turns,
 // and undo/redo that skip over the AI's moves. Independent of SFML.
+//
+// The AI search runs in a background thread so the window stays responsive. The same search
+// serves the AI's move and the coach/debug views: one search per position, at most one at a time.
 class Session {
 public:
     void start(const GameConfig& config);
 
     // nullopt when it is not a human's turn.
     std::optional<MoveResult> playHuman(Position pos);
-    // nullopt when it is not the AI's turn (or the AI has no legal move).
-    std::optional<MoveResult> playAi();
 
     // Against the AI, undo goes back to the human's previous turn and redo to the next one.
     void undo();
     void redo();
 
+    // Call every frame. Collects the finished search, starts the one the position needs (on the
+    // AI's turn, or for the coach/debug views when `wantAnalysis`), and plays the AI move once
+    // its search is done. Returns the result of that move.
+    std::optional<MoveResult> update(bool wantAnalysis);
+
     bool isAiTurn() const;
+    bool isSearching() const { return m_search.valid(); }
     const Game& getGame() const { return m_game; }
     const GameConfig& getConfig() const { return m_config; }
     std::optional<AiStats> getAiStats() const { return m_aiStats.summary(); }
 
-    // Scores of every legal move for the player to move, computed once per position.
-    const MoveScores& getAnalysis() const;
+    // Scores of every legal move in the current position; nullptr until its search is done.
+    const MoveScores* getAnalysis() const { return m_analysis ? &m_analysis->scores : nullptr; }
 
 private:
+    struct Search {
+        int positionVersion;
+        MoveScores scores;
+        float ms;
+    };
+
     GameConfig m_config;
     Game m_game;
     AiEngine m_ai;
     AiStatsAccumulator m_aiStats;
-    mutable std::optional<MoveScores> m_analysis;  // cache, cleared whenever the position changes
+    int m_positionVersion = 0;         // bumped whenever the position changes
+    std::future<Search> m_search;      // running search, if any
+    std::optional<Search> m_analysis;  // finished search of the current position
 
     MoveResult play(Position pos);
+    void onPositionChanged();
+    void collectSearch();
+    void startSearch();
     bool isHumanVsAi() const { return m_config.mode == GameMode::HUMAN_VS_AI; }
 };

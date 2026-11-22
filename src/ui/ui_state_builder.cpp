@@ -36,8 +36,9 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
         overlays.push_back({pos, Kind::THREAT});
     for (Position pos : ALL_POSITIONS)
         if (game.checkMoveValidity(pos) == MoveFailReason::DOUBLE_THREE) overlays.push_back({pos, Kind::FORBIDDEN});
-    for (const MoveScore& suggestion : selectSuggestions(session.getAnalysis()))
-        overlays.push_back({suggestion.pos, Kind::SUGGESTION});
+    if (const MoveScores* analysis = session.getAnalysis())
+        for (const MoveScore& suggestion : selectSuggestions(*analysis))
+            overlays.push_back({suggestion.pos, Kind::SUGGESTION});
     return overlays;
 }
 
@@ -46,8 +47,9 @@ UIState::CellInfo buildCellInfo(const Session& session, Position pos) {
     const bool legal = (reason == MoveFailReason::NONE);
 
     std::optional<int> score;
-    for (const MoveScore& s : session.getAnalysis())
-        if (s.pos == pos) score = s.score;
+    if (const MoveScores* analysis = session.getAnalysis())
+        for (const MoveScore& s : *analysis)
+            if (s.pos == pos) score = s.score;
 
     return {Labels::coord(pos), legal, legal ? "Legal" : "Illegal: " + Labels::failReason(reason), score};
 }
@@ -80,9 +82,9 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.currentPlayer = game.getCurrentPlayer();
     if (view.hoverPos && board.getCell(*view.hoverPos) == Cell::EMPTY && !game.isGameOver())
         state.hoverPos = view.hoverPos;
-    if (view.debugEnabled && !game.isGameOver()) {
-        state.heatMap = session.getAnalysis();
-        state.topCandidates = topMoves(state.heatMap, DEBUG_CANDIDATES);
+    if (const MoveScores* analysis = session.getAnalysis(); view.debugEnabled && analysis) {
+        state.heatMap = *analysis;
+        state.topCandidates = topMoves(*analysis, DEBUG_CANDIDATES);
     }
 
     // Side panel

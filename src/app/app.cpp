@@ -174,7 +174,8 @@ void GomokuApp::scrollHistory(int delta) {
 
 void GomokuApp::update() {
     if (m_onStartScreen || m_view.popup != Popup::NONE) return;
-    if (const auto result = m_session.playAi()) showOutcome(*result);
+    const bool wantAnalysis = m_view.coachEnabled || m_view.debugEnabled;
+    if (const auto result = m_session.update(wantAnalysis)) showOutcome(*result);
 }
 
 void GomokuApp::render() {

@@ -2,8 +2,30 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <thread>
+
 namespace {
+
 GameConfig humanVsAi(Player humanColor) { return {GameMode::HUMAN_VS_AI, humanColor, OpeningRule::STANDARD}; }
+
+// The search runs in the background: call update() like the main loop does until it answers.
+std::optional<MoveResult> waitForAiMove(Session& session) {
+    for (int frame = 0; frame < 1000; ++frame) {
+        if (auto result = session.update(false)) return result;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return std::nullopt;
+}
+
+const MoveScores* waitForAnalysis(Session& session) {
+    for (int frame = 0; frame < 1000 && !session.getAnalysis(); ++frame) {
+        session.update(true);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return session.getAnalysis();
+}
+
 }  // namespace
 
 TEST(SessionTest, HumanCannotPlayOnTheAiTurn) {
@@ -19,10 +41,11 @@ TEST(SessionTest, AiPlaysOnlyOnItsTurn) {
     Session session;
     session.start(humanVsAi(Player::BLACK));
 
-    EXPECT_FALSE(session.playAi().has_value());
+    EXPECT_FALSE(session.update(false).has_value());
+    EXPECT_FALSE(session.isSearching());
 
     ASSERT_TRUE(session.playHuman({9, 9}).has_value());
-    auto aiMove = session.playAi();
+    auto aiMove = waitForAiMove(session);
 
     ASSERT_TRUE(aiMove.has_value());
     EXPECT_TRUE(aiMove->success());
@@ -34,9 +57,9 @@ TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
     Session session;
     session.start(humanVsAi(Player::BLACK));
     session.playHuman({9, 9});
-    session.playAi();
+    waitForAiMove(session);
     session.playHuman({3, 3});
-    session.playAi();
+    waitForAiMove(session);
 
     session.undo();
 
@@ -61,12 +84,27 @@ TEST(SessionTest, UndoBetweenHumansIsOneMove) {
     EXPECT_EQ(session.getGame().getCurrentPlayer(), Player::WHITE);
 }
 
-TEST(SessionTest, AnalysisFollowsThePosition) {
+TEST(SessionTest, AnalysisOnlyWhenAsked) {
     Session session;
     session.start(GameConfig{});
-    const std::size_t emptyBoard = session.getAnalysis().size();
 
+    session.update(false);
+
+    EXPECT_FALSE(session.isSearching());
+    EXPECT_EQ(session.getAnalysis(), nullptr);
+    ASSERT_NE(waitForAnalysis(session), nullptr);
+    EXPECT_EQ(session.getAnalysis()->size(), static_cast<std::size_t>(Gomoku::CELL_COUNT));
+}
+
+// A search started before a move describes the old position: it must not be shown afterwards.
+TEST(SessionTest, StaleSearchIsDropped) {
+    Session session;
+    session.start(GameConfig{});
+    session.update(true);  // starts a search of the empty board
     session.playHuman({9, 9});
 
-    EXPECT_EQ(session.getAnalysis().size(), emptyBoard - 1);
+    const MoveScores* analysis = waitForAnalysis(session);
+
+    ASSERT_NE(analysis, nullptr);
+    EXPECT_EQ(analysis->size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));
 }
