@@ -151,6 +151,8 @@ void GomokuApp::handleBoardClick(sf::Vector2f point) {
 void GomokuApp::startGame(const GameConfig& config) {
     m_session.start(config);
     m_view = ViewState{};
+    // The subject requires move suggestions in hotseat mode: the coach starts on there.
+    m_view.coachEnabled = (config.mode == GameMode::HUMAN_VS_HUMAN);
     m_onStartScreen = false;
 }
 
