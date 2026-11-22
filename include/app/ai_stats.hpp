@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <optional>
 
+// The subject fails the project if the AI takes more than this on average to find a move.
+inline constexpr float AI_TIME_LIMIT_MS = 500.f;
+
 // Thinking time and search depth of the AI moves played so far.
 struct AiStats {
     float lastMs = 0, minMs = 0, maxMs = 0, avgMs = 0;

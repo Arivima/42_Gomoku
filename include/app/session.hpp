@@ -15,6 +15,13 @@
 // serves the AI's move and the coach/debug views: one search per position, at most one at a time.
 class Session {
 public:
+    // One finished AI search: the scored moves, how long it took and how deep it went.
+    struct SearchResult {
+        MoveScores scores;
+        float ms = 0.f;
+        int depth = 0;
+    };
+
     // Board hints of the current position, computed once per position.
     struct PositionHints {
         std::vector<Position> forbidden;        // double-threes for the player to move (coach)
@@ -45,19 +52,18 @@ public:
     const GameConfig& getConfig() const { return m_config; }
     std::optional<AiStats> getAiStats() const { return m_aiStats.summary(); }
 
-    // Scores of every legal move in the current position; nullptr until its search is done.
-    const MoveScores* getAnalysis() const { return m_analysis ? &m_analysis->scores : nullptr; }
+    // Search of the current position (every legal move scored); nullptr until it is done.
+    const SearchResult* getAnalysis() const { return m_analysis ? &m_analysis->result : nullptr; }
 
     const PositionHints& getHints() const { return m_hints; }
 
-    // The scores the AI saw before its last move (debug view). Empty before its first move.
-    const MoveScores& getLastAiSearch() const { return m_lastAiSearch; }
+    // The search the AI played its last move from (debug view); nullptr before its first move.
+    const SearchResult* getLastAiSearch() const { return m_lastAiSearch ? &*m_lastAiSearch : nullptr; }
 
 private:
     struct Search {
         int positionVersion;
-        MoveScores scores;
-        float ms;
+        SearchResult result;
     };
 
     GameConfig m_config;
@@ -67,7 +73,7 @@ private:
     int m_positionVersion = 0;         // bumped whenever the position changes
     std::future<Search> m_search;      // running search, if any
     std::optional<Search> m_analysis;  // finished search of the current position
-    MoveScores m_lastAiSearch;
+    std::optional<SearchResult> m_lastAiSearch;
     PositionHints m_hints;
 
     MoveResult play(Position pos);

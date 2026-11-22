@@ -102,23 +102,43 @@ float drawCaptures(const RenderContext& ctx, const UIState& state, float y) {
     return 3 * ROW_H;
 }
 
+// The timer the subject requires: how long the AI takes per move (average must stay under 500 ms).
 float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
-    auto row = [&](float rowY, const std::string& label, const std::array<std::string, 4>& cells, sf::Color color) {
-        Draw::text(ctx, label, FONT_SMALL, {PANEL_X, rowY}, color);
+    const Palette& p = ctx.palette;
+    auto row = [&](float rowY, const std::string& label, const std::array<std::string, 4>& cells,
+                   const std::array<sf::Color, 4>& colors, sf::Color labelColor) {
+        Draw::text(ctx, label, FONT_SMALL, {PANEL_X, rowY}, labelColor);
         for (std::size_t i = 0; i < cells.size(); ++i)
-            Draw::text(ctx, cells[i], FONT_SMALL, {PANEL_X + STATS_COLUMNS[i], rowY}, color);
+            Draw::text(ctx, cells[i], FONT_SMALL, {PANEL_X + STATS_COLUMNS[i], rowY}, colors[i]);
     };
-    row(y, "Stats", {"dernier", "min", "max", "moy."}, ctx.palette.textSecondary);
+    const std::array<sf::Color, 4> secondary{p.textSecondary, p.textSecondary, p.textSecondary, p.textSecondary};
+    const std::array<sf::Color, 4> plain{p.text, p.text, p.text, p.text};
+    Draw::text(ctx, "Temps de réflexion de l'IA", FONT_BODY, {PANEL_X, y}, p.text);
+    row(y + ROW_H, "", {"dernier", "min", "max", "moyenne"}, secondary, p.textSecondary);
 
     if (state.aiStats) {
         const AiStats& s = *state.aiStats;
-        auto ms = [](float value) { return std::to_string(static_cast<int>(value)) + " ms"; };
         auto num = [](int value) { return std::to_string(value); };
-        row(y + ROW_H, "Temps", {ms(s.lastMs), ms(s.minMs), ms(s.maxMs), ms(s.avgMs)}, ctx.palette.text);
-        row(y + 2 * ROW_H, "Profondeur", {num(s.lastDepth), num(s.minDepth), num(s.maxDepth), num(s.avgDepth)},
-            ctx.palette.text);
+        const sf::Color avgColor = s.avgMs > AI_TIME_LIMIT_MS ? p.accentDanger : p.text;
+        row(y + 2 * ROW_H, "Temps",
+            {Labels::duration(s.lastMs), Labels::duration(s.minMs), Labels::duration(s.maxMs),
+             Labels::duration(s.avgMs)},
+            {p.text, p.text, p.text, avgColor}, p.text);
+        row(y + 3 * ROW_H, "Profondeur", {num(s.lastDepth), num(s.minDepth), num(s.maxDepth), num(s.avgDepth)}, plain,
+            p.text);
     }
-    return 3 * ROW_H;
+    Draw::text(ctx, "Limite du sujet : " + Labels::duration(AI_TIME_LIMIT_MS) + " en moyenne", FONT_SMALL,
+               {PANEL_X, y + 4 * ROW_H}, p.textSecondary);
+    return 5 * ROW_H;
+}
+
+// Hotseat: how long the search behind the move suggestions took.
+float drawSuggestionTime(const RenderContext& ctx, const UIState& state, float y) {
+    const UIState::SearchInfo& search = *state.suggestionSearch;
+    Draw::text(ctx, "Temps de calcul des suggestions", FONT_BODY, {PANEL_X, y}, ctx.palette.text);
+    Draw::text(ctx, Labels::duration(search.ms) + "  ·  profondeur " + std::to_string(search.depth), FONT_SMALL,
+               {PANEL_X, y + ROW_H}, ctx.palette.text);
+    return 2 * ROW_H;
 }
 
 float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
@@ -162,6 +182,7 @@ void drawPanel(const RenderContext& ctx, const UIState& state) {
     y += drawSection(ctx, state, y, drawSettings);
     y += drawSection(ctx, state, y, drawCaptures);
     if (state.config.mode == GameMode::HUMAN_VS_AI) y += drawSection(ctx, state, y, drawAiStats);
+    if (state.suggestionSearch) y += drawSection(ctx, state, y, drawSuggestionTime);
     if (state.warning) y += drawSection(ctx, state, y, drawWarning);
     if (state.hoveredCell) drawSection(ctx, state, y, drawCellInfo);
 }

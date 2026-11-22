@@ -44,8 +44,8 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
 
     for (Position pos : session.getHints().threats) overlays.push_back({pos, Kind::THREAT});
     for (Position pos : session.getHints().forbidden) overlays.push_back({pos, Kind::FORBIDDEN});
-    if (const MoveScores* analysis = session.getAnalysis())
-        for (const MoveScore& suggestion : selectSuggestions(*analysis))
+    if (const Session::SearchResult* analysis = session.getAnalysis())
+        for (const MoveScore& suggestion : selectSuggestions(analysis->scores))
             overlays.push_back({suggestion.pos, Kind::SUGGESTION});
     return overlays;
 }
@@ -53,8 +53,12 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
 // Debug view: against the AI, what the AI saw before its last move (no extra search);
 // between humans, the analysis of the current position.
 const MoveScores* debugScores(const Session& session) {
-    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) return &session.getLastAiSearch();
-    return session.getAnalysis();
+    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) {
+        const Session::SearchResult* last = session.getLastAiSearch();
+        return last ? &last->scores : nullptr;
+    }
+    const Session::SearchResult* analysis = session.getAnalysis();
+    return analysis ? &analysis->scores : nullptr;
 }
 
 UIState::CellInfo buildCellInfo(const Session& session, Position pos) {
@@ -62,8 +66,8 @@ UIState::CellInfo buildCellInfo(const Session& session, Position pos) {
     const bool legal = (reason == MoveFailReason::NONE);
 
     std::optional<int> score;
-    if (const MoveScores* analysis = session.getAnalysis())
-        for (const MoveScore& s : *analysis)
+    if (const Session::SearchResult* analysis = session.getAnalysis())
+        for (const MoveScore& s : analysis->scores)
             if (s.pos == pos) score = s.score;
 
     return {Labels::coord(pos), legal, legal ? "Coup autorisé" : Labels::failReason(reason), score};
@@ -117,7 +121,11 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.debugEnabled = view.debugEnabled;
     state.blackCaptures = board.getCaptures(Player::BLACK);
     state.whiteCaptures = board.getCaptures(Player::WHITE);
-    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) state.aiStats = session.getAiStats();
+    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) {
+        state.aiStats = session.getAiStats();
+    } else if (const Session::SearchResult* analysis = session.getAnalysis(); view.coachEnabled && analysis) {
+        state.suggestionSearch = UIState::SearchInfo{analysis->ms, analysis->depth, analysis->scores.size()};
+    }
     if (const auto& pending = game.getPendingWin()) state.warning = Labels::endgameWarning(pending->winner);
     if (view.coachEnabled && state.hoverPos) state.hoveredCell = buildCellInfo(session, *state.hoverPos);
 

@@ -19,7 +19,7 @@ std::optional<MoveResult> waitForAiMove(Session& session) {
     return std::nullopt;
 }
 
-const MoveScores* waitForAnalysis(Session& session) {
+const Session::SearchResult* waitForAnalysis(Session& session) {
     for (int frame = 0; frame < 1000 && !session.getAnalysis(); ++frame) {
         session.update(true);
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -94,7 +94,7 @@ TEST(SessionTest, AnalysisOnlyWhenAsked) {
     EXPECT_FALSE(session.isSearching());
     EXPECT_EQ(session.getAnalysis(), nullptr);
     ASSERT_NE(waitForAnalysis(session), nullptr);
-    EXPECT_EQ(session.getAnalysis()->size(), static_cast<std::size_t>(Gomoku::CELL_COUNT));
+    EXPECT_EQ(session.getAnalysis()->scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT));
 }
 
 // A search started before a move describes the old position: it must not be shown afterwards.
@@ -104,27 +104,28 @@ TEST(SessionTest, StaleSearchIsDropped) {
     session.update(true);  // starts a search of the empty board
     session.playHuman({9, 9});
 
-    const MoveScores* analysis = waitForAnalysis(session);
+    const Session::SearchResult* analysis = waitForAnalysis(session);
 
     ASSERT_NE(analysis, nullptr);
-    EXPECT_EQ(analysis->size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));
+    EXPECT_EQ(analysis->scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));
 }
 
 TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
     Session session;
     session.start(humanVsAi(Player::BLACK));
     session.playHuman({9, 9});
-    EXPECT_TRUE(session.getLastAiSearch().empty());
+    EXPECT_EQ(session.getLastAiSearch(), nullptr);
 
     waitForAiMove(session);
 
-    const MoveScores& search = session.getLastAiSearch();
-    ASSERT_FALSE(search.empty());
-    EXPECT_EQ(search.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));  // the position before its move
-    EXPECT_EQ(session.getGame().getMoveHistory().back().pos, *bestMove(search));
+    const Session::SearchResult* search = session.getLastAiSearch();
+    ASSERT_NE(search, nullptr);
+    EXPECT_EQ(search->scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));  // the position before
+    EXPECT_EQ(search->depth, 1);
+    EXPECT_EQ(session.getGame().getMoveHistory().back().pos, *bestMove(search->scores));
 
     session.undo();
-    EXPECT_TRUE(session.getLastAiSearch().empty());
+    EXPECT_EQ(session.getLastAiSearch(), nullptr);
 }
 
 TEST(SessionTest, HintsFollowThePosition) {

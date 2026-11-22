@@ -17,8 +17,9 @@ std::string gameMode(GameMode mode);                              // "Humain con
 std::string openingRule(OpeningRule rule);                        // "Swap2"
 std::string column(int x);                                        // "A".."S"
 std::string coord(Position pos);                                  // "H12"
-std::string time(Timestamp timestamp);                            // "17:05:42"
-std::string failReason(MoveFailReason reason);                    // "Double-trois interdit"
+std::string time(Timestamp timestamp);
+std::string duration(float ms);                 // "0,4 ms", "128 ms"                            // "17:05:42"
+std::string failReason(MoveFailReason reason);  // "Double-trois interdit"
 std::string turn(const Game& game, const GameConfig& config);  // "Tour 12  ·  IA (Blanc)", "Noir gagne !  ·  tour 37"
 std::string gameOver(const Game& game);
 std::string endgameWarning(Player aligner);  // who aligned, what the opponent may still do                        //

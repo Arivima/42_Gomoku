@@ -6,7 +6,7 @@ void Session::start(const GameConfig& config) {
     m_config = config;
     m_game = Game{};
     m_aiStats = AiStatsAccumulator{};
-    m_lastAiSearch.clear();
+    m_lastAiSearch.reset();
     onPositionChanged();
 }
 
@@ -19,7 +19,7 @@ void Session::undo() {
     while (m_game.undoMove()) {
         if (!isHumanVsAi() || m_game.getCurrentPlayer() == m_config.humanColor) break;
     }
-    m_lastAiSearch.clear();
+    m_lastAiSearch.reset();
     onPositionChanged();
 }
 
@@ -27,7 +27,7 @@ void Session::redo() {
     while (m_game.redoMove()) {
         if (!isHumanVsAi() || m_game.isGameOver() || m_game.getCurrentPlayer() == m_config.humanColor) break;
     }
-    m_lastAiSearch.clear();
+    m_lastAiSearch.reset();
     onPositionChanged();
 }
 
@@ -36,10 +36,11 @@ std::optional<MoveResult> Session::update(bool wantAnalysis) {
     if (needsSearch(wantAnalysis) && !isSearching()) startSearch();
     if (!isAiTurn() || !m_analysis) return std::nullopt;
 
-    const std::optional<Position> move = bestMove(m_analysis->scores);
+    const SearchResult& search = m_analysis->result;
+    const std::optional<Position> move = bestMove(search.scores);
     if (!move) return std::nullopt;
-    m_aiStats.record(m_analysis->ms, m_ai.searchDepth());
-    m_lastAiSearch = m_analysis->scores;
+    m_aiStats.record(search.ms, search.depth);
+    m_lastAiSearch = search;
     return play(*move);
 }
 
@@ -85,6 +86,6 @@ void Session::startSearch() {
         const auto start = std::chrono::steady_clock::now();
         MoveScores scores = ai.scoreMoves(board, player);
         const float ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
-        return Search{version, std::move(scores), ms};
+        return Search{version, {std::move(scores), ms, ai.searchDepth()}};
     });
 }

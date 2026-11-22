@@ -44,6 +44,16 @@ std::string time(Timestamp timestamp) {
     return out.str();
 }
 
+std::string duration(float ms) {
+    std::ostringstream out;
+    if (ms < 10.f)
+        out << static_cast<int>(ms) << ',' << static_cast<int>(ms * 10.f) % 10;  // French decimal comma
+    else
+        out << static_cast<int>(ms + 0.5f);
+    out << " ms";
+    return out.str();
+}
+
 std::string failReason(MoveFailReason reason) {
     switch (reason) {
         case MoveFailReason::OCCUPIED:

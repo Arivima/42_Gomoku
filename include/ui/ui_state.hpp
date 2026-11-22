@@ -44,6 +44,12 @@ struct UIState {
         std::optional<int> score;
     };
 
+    struct SearchInfo {
+        float ms;
+        int depth;
+        std::size_t evaluated;  // number of moves scored
+    };
+
     struct HistoryRow {
         int number;
         std::string time;
@@ -70,7 +76,8 @@ struct UIState {
     bool debugEnabled = false;
     int blackCaptures = 0;
     int whiteCaptures = 0;
-    std::optional<AiStats> aiStats;  // HUMAN_VS_AI only, after the first AI move
+    std::optional<AiStats> aiStats;              // HUMAN_VS_AI, after the first AI move
+    std::optional<SearchInfo> suggestionSearch;  // HUMAN_VS_HUMAN, coach on, once the search is done
     std::optional<std::string> warning;
     std::optional<CellInfo> hoveredCell;
 
