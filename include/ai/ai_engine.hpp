@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -41,11 +42,13 @@ struct SearchLimits {
 // (see ai/search.hpp) and fills `progress` as it goes. Scores are for the player to move.
 class AiEngine {
 public:
-    explicit AiEngine(SearchLimits limits = {}) : m_limits(limits) {}
+    explicit AiEngine(SearchLimits limits = {});
     MoveScores scoreMoves(const Board& board, Player player, SearchProgress& progress) const;
 
 private:
     SearchLimits m_limits;
+    // Kept from one move to the next, and shared by the copies of the engine (one search at a time).
+    std::shared_ptr<class TranspositionTable> m_table;
 };
 
 // The move the AI plays: the highest score. nullopt when there is no legal move.

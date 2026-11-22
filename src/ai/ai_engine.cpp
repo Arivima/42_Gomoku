@@ -11,8 +11,10 @@ bool byScoreDesc(const MoveScore& a, const MoveScore& b) { return a.score > b.sc
 
 }  // namespace
 
+AiEngine::AiEngine(SearchLimits limits) : m_limits(limits), m_table(std::make_shared<TranspositionTable>()) {}
+
 MoveScores AiEngine::scoreMoves(const Board& board, Player player, SearchProgress& progress) const {
-    return Search(board, player, progress).run(m_limits);
+    return Search(board, player, progress, *m_table).run(m_limits);
 }
 
 std::optional<Position> bestMove(const MoveScores& scores) {

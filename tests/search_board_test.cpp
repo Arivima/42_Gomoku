@@ -131,6 +131,7 @@ TEST(SearchBoardTest, RandomMovesThenUndoRestoresEverything) {
         for (auto move = moves.rbegin(); move != moves.rend(); ++move) search.undo(*move);
         expectSame(search, before);
         expectSameValue(search.total(), before.total());
+        EXPECT_EQ(search.hash(B), before.hash(B));
     }
 }
 
@@ -185,4 +186,20 @@ TEST(SearchBoardEvaluationTest, CapturesCount) {
     const SearchBoard search(board);
     EXPECT_EQ(search.evaluate(W), SearchBoard::CAPTURE_SCORE[3]);
     EXPECT_EQ(search.evaluate(B), -SearchBoard::CAPTURE_SCORE[3]);
+}
+
+TEST(SearchBoardHashTest, SamePositionSameHashWhateverTheMoveOrder) {
+    SearchBoard a{Board{}}, b{Board{}};
+    a.place(at(9, 9), B), a.place(at(3, 3), W), a.place(at(10, 9), B);
+    b.place(at(10, 9), B), b.place(at(3, 3), W), b.place(at(9, 9), B);
+
+    EXPECT_EQ(a.hash(W), b.hash(W));
+    EXPECT_NE(a.hash(W), a.hash(B));  // whose turn it is matters
+    EXPECT_NE(a.hash(W), SearchBoard{Board{}}.hash(W));
+}
+
+TEST(SearchBoardHashTest, CapturesAreInTheHash) {
+    Board plain, withCaptures;
+    withCaptures.addCaptures(Player::BLACK, 2);
+    EXPECT_NE(SearchBoard(plain).hash(B), SearchBoard(withCaptures).hash(B));
 }

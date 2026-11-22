@@ -1,6 +1,7 @@
 #include "ai/search_board.hpp"
 
 #include <algorithm>
+#include <random>
 
 namespace {
 
@@ -35,6 +36,28 @@ struct LineTables {
     }
 };
 
+// One random number per (cell, color) and per (color, pairs captured): a position's hash is the XOR
+// of the numbers of what it contains, so placing or removing a stone is a single XOR.
+struct ZobristKeys {
+    std::array<std::array<std::uint64_t, 3>, SearchBoard::CELL_COUNT> cell{};
+    std::array<std::array<std::uint64_t, 16>, 3> captures{};
+    std::uint64_t whiteToMove;
+
+    ZobristKeys() {
+        std::mt19937_64 random(0x676f6d6f6b75);  // fixed seed: the same keys at every run
+        for (auto& colors : cell)
+            for (std::uint64_t& key : colors) key = random();
+        for (auto& counts : captures)
+            for (std::uint64_t& key : counts) key = random();
+        whiteToMove = random();
+    }
+};
+
+const ZobristKeys& zobrist() {
+    static const ZobristKeys instance;
+    return instance;
+}
+
 const LineTables& tables() {
     static const LineTables instance;
     return instance;
@@ -55,8 +78,18 @@ SearchBoard::SearchBoard(const Board& board) {
     for (Position pos : ALL_POSITIONS) m_cells[indexOf(pos)] = EMPTY;
     for (Position pos : ALL_POSITIONS)
         if (const Cell cell = board.getCell(pos); cell != Cell::EMPTY) put(indexOf(pos), static_cast<int>(cell));
-    m_captures[BLACK] = board.getCaptures(Player::BLACK);
-    m_captures[WHITE] = board.getCaptures(Player::WHITE);
+    setCaptures(BLACK, board.getCaptures(Player::BLACK));
+    setCaptures(WHITE, board.getCaptures(Player::WHITE));
+}
+
+std::uint64_t SearchBoard::hash(int colorToMove) const {
+    return colorToMove == WHITE ? m_hash ^ zobrist().whiteToMove : m_hash;
+}
+
+void SearchBoard::setCaptures(int color, int count) {
+    const auto key = [&](int n) { return zobrist().captures[color][std::min(n / 2, 15)]; };
+    m_hash ^= key(m_captures[color]) ^ key(count);
+    m_captures[color] = count;
 }
 
 int SearchBoard::countCapturedPairs(int index, int color) const {
@@ -78,12 +111,12 @@ SearchBoard::Move SearchBoard::place(int index, int color) {
             }
         }
     }
-    m_captures[color] += move.capturedCount;
+    setCaptures(color, m_captures[color] + move.capturedCount);
     return move;
 }
 
 void SearchBoard::undo(const Move& move) {
-    m_captures[move.color] -= move.capturedCount;
+    setCaptures(move.color, m_captures[move.color] - move.capturedCount);
     for (int i = 0; i < move.capturedCount; ++i) put(move.captured[i], opponentOf(move.color));
     lift(move.index);
 }
@@ -102,11 +135,13 @@ SearchBoard::LineValue SearchBoard::evaluateFromScratch() const {
 
 void SearchBoard::put(int index, int color) {
     m_cells[index] = static_cast<std::uint8_t>(color);
+    m_hash ^= zobrist().cell[index][color];
     addNear(index, 1);
     refreshLines(index);
 }
 
 void SearchBoard::lift(int index) {
+    m_hash ^= zobrist().cell[index][m_cells[index]];
     m_cells[index] = EMPTY;
     addNear(index, -1);
     refreshLines(index);

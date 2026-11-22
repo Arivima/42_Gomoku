@@ -10,7 +10,8 @@ namespace {
 
 MoveScores search(const Board& board, Player toMove, int depth) {
     SearchProgress progress;
-    return Search(board, toMove, progress).scoreMoves(depth);
+    TranspositionTable table;
+    return Search(board, toMove, progress, table).scoreMoves(depth);
 }
 
 }  // namespace
@@ -109,8 +110,25 @@ TEST(SearchTest, SearchesSixMovesAheadQuickly) {
     place(board, Player::WHITE, {{9, 10}, {10, 9}, {8, 8}});
     SearchProgress progress;
 
-    const MoveScores scores = Search(board, Player::BLACK, progress).scoreMoves(6);
+    TranspositionTable table;
+    const MoveScores scores = Search(board, Player::BLACK, progress, table).scoreMoves(6);
 
     EXPECT_FALSE(scores.empty());
     EXPECT_LT(progress.nodes, 2'000'000);
+}
+
+// The table gives the same answer with less work: a second search of the same position is nearly free.
+TEST(SearchTest, TranspositionTableSavesWork) {
+    Board board;
+    place(board, Player::BLACK, {{9, 9}, {10, 10}, {8, 10}});
+    place(board, Player::WHITE, {{9, 10}, {10, 9}, {8, 8}});
+    TranspositionTable table;
+    SearchProgress first, second;
+
+    const MoveScores a = Search(board, Player::BLACK, first, table).scoreMoves(6);
+    const MoveScores b = Search(board, Player::BLACK, second, table).scoreMoves(6);
+
+    EXPECT_EQ(a.front().pos, b.front().pos);
+    EXPECT_EQ(a.front().score, b.front().score);
+    EXPECT_LT(second.nodes * 10, first.nodes);
 }

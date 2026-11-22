@@ -61,6 +61,10 @@ public:
     Move place(int index, int color);  // puts the stone and removes the pairs it captures
     void undo(const Move& move);
 
+    // Zobrist hash of the stones and the capture counts: a number that identifies the position,
+    // updated by one XOR per stone placed or removed. `hash(color)` also tells whose turn it is.
+    std::uint64_t hash(int colorToMove) const;
+
     // How good the position is for `color`: its windows and captures minus the opponent's.
     int evaluate(int color) const;
     int fours(int color) const { return m_total.fours[color]; }         // windows one stone short of a five
@@ -74,10 +78,12 @@ private:
     std::array<int, 3> m_captures{};                // indexed by color
     std::array<LineValue, 112> m_lines{};           // 19 rows, 19 columns, 37 + 37 diagonals
     LineValue m_total;                              // their sum
+    std::uint64_t m_hash = 0;
 
     void put(int index, int color);
     void lift(int index);
     void addNear(int index, int delta);
+    void setCaptures(int color, int count);
     void refreshLines(int index);
     LineValue scanLine(int line) const;
 };

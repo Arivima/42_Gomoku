@@ -5,8 +5,8 @@
 
 #include "core/rules.hpp"
 
-Search::Search(const Board& board, Player toMove, SearchProgress& progress)
-    : m_rootBoard(board), m_player(toMove), m_board(board), m_progress(progress) {}
+Search::Search(const Board& board, Player toMove, SearchProgress& progress, TranspositionTable& table)
+    : m_rootBoard(board), m_player(toMove), m_board(board), m_progress(progress), m_table(table) {}
 
 namespace {
 
@@ -18,6 +18,11 @@ constexpr int DECIDED = Search::WIN - 1000;  // beyond this, a win or a loss has
 // Root moves this close to the best one get an exact score, the others only an upper bound:
 // enough for the coach's suggestions, and much cheaper than scoring every move exactly.
 int exactMargin(int best) { return std::abs(best) / 8 + 30; }
+
+// A win is scored by its distance from the root, but the table is shared by positions met at
+// different distances: wins are stored by their distance from the position itself.
+int toTable(int score, int ply) { return score > DECIDED ? score + ply : score < -DECIDED ? score - ply : score; }
+int fromTable(int score, int ply) { return score > DECIDED ? score - ply : score < -DECIDED ? score + ply : score; }
 
 }  // namespace
 
@@ -119,19 +124,40 @@ int Search::negamax(int depth, int ply, int alpha, int beta, int color) {
         return m_board.evaluate(color);
     }
 
+    // Already searched at least this deep? Reuse the result, or at least its best move.
+    const std::uint64_t key = m_board.hash(color);
+    int knownBest = -1;
+    if (const TranspositionTable::Entry* entry = m_table.find(key)) {
+        knownBest = entry->move;
+        const int score = fromTable(entry->score, ply);
+        if (entry->depth >= depth && (entry->bound == TranspositionTable::EXACT ||
+                                      (entry->bound == TranspositionTable::LOWER && score >= beta) ||
+                                      (entry->bound == TranspositionTable::UPPER && score <= alpha)))
+            return score;
+    }
+
     MoveList moves;
     generateMoves(m_board, color, widthAt(ply), mustCapture, moves);
     if (moves.count == 0) return mustCapture ? ply - WIN : 0;  // no saving capture: lost; nowhere to play: draw
+    if (RatedMove* known = std::find_if(moves.moves.begin(), moves.moves.begin() + moves.count,
+                                        [&](const RatedMove& m) { return m.index == knownBest; });
+        known != moves.moves.begin() + moves.count)
+        std::rotate(moves.moves.begin(), known, known + 1);  // the known best move first
 
-    int best = -WIN;
+    const int alphaAtStart = alpha;
+    int best = -WIN, bestMove = -1;
     for (const RatedMove& candidate : moves) {
         const SearchBoard::Move move = m_board.place(candidate.index, color);
         const int score = -negamax(depth - 1, ply + 1, -beta, -alpha, opponent);
         m_board.undo(move);
         if (m_aborted) return 0;
-        best = std::max(best, score);
+        if (score > best) best = score, bestMove = candidate.index;
         alpha = std::max(alpha, score);
         if (alpha >= beta) break;  // the opponent already has a better option elsewhere
     }
+    const TranspositionTable::Bound bound = best <= alphaAtStart ? TranspositionTable::UPPER
+                                            : best >= beta       ? TranspositionTable::LOWER
+                                                                 : TranspositionTable::EXACT;
+    m_table.store(key, std::max(depth, 0), toTable(best, ply), bound, bestMove);
     return best;
 }

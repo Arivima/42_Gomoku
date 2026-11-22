@@ -6,6 +6,7 @@
 #include "ai/ai_engine.hpp"
 #include "ai/move_generator.hpp"
 #include "ai/search_board.hpp"
+#include "ai/transposition_table.hpp"
 
 // Minimax search of one position, in its negamax form: a position is always scored for the player
 // to move, and what is good for one player is exactly as bad for the other, so
@@ -23,7 +24,7 @@ public:
     // and the slowest defeat.
     static constexpr int WIN = 1'000'000;
 
-    Search(const Board& board, Player toMove, SearchProgress& progress);
+    Search(const Board& board, Player toMove, SearchProgress& progress, TranspositionTable& table);
 
     // Moves looked at in each position: more near the root, where a mistake costs the most.
     static constexpr int ROOT_WIDTH = 16;
@@ -40,6 +41,7 @@ private:
     const Player m_player;
     SearchBoard m_board;
     SearchProgress& m_progress;
+    TranspositionTable& m_table;
     std::vector<RatedMove> m_rootMoves;  // best first, reordered after each pass
     std::chrono::steady_clock::time_point m_deadline = std::chrono::steady_clock::time_point::max();
     bool m_aborted = false;  // out of time or asked to stop: the current pass is dropped
