@@ -8,8 +8,8 @@ protected:
 };
 
 TEST_F(BoardTest, InitialBoardIsEmpty) {
-    for (int y = 0; y < Board::SIZE; ++y)
-        for (int x = 0; x < Board::SIZE; ++x) EXPECT_EQ(board.getCell({x, y}), Cell::EMPTY);
+    for (int y = 0; y < Gomoku::BOARD_SIZE; ++y)
+        for (int x = 0; x < Gomoku::BOARD_SIZE; ++x) EXPECT_EQ(board.getCell({x, y}), Cell::EMPTY);
     EXPECT_EQ(board.getStoneCount(), 0);
     EXPECT_EQ(board.getCaptures(Player::BLACK), 0);
     EXPECT_EQ(board.getCaptures(Player::WHITE), 0);
@@ -40,8 +40,8 @@ TEST_F(BoardTest, ReplacingAStoneKeepsTheCount) {
 TEST_F(BoardTest, GetCellOutOfBoundsIsEmpty) {
     EXPECT_EQ(board.getCell({-1, 0}), Cell::EMPTY);
     EXPECT_EQ(board.getCell({0, -1}), Cell::EMPTY);
-    EXPECT_EQ(board.getCell({Board::SIZE, 0}), Cell::EMPTY);
-    EXPECT_EQ(board.getCell({0, Board::SIZE}), Cell::EMPTY);
+    EXPECT_EQ(board.getCell({Gomoku::BOARD_SIZE, 0}), Cell::EMPTY);
+    EXPECT_EQ(board.getCell({0, Gomoku::BOARD_SIZE}), Cell::EMPTY);
 }
 
 TEST_F(BoardTest, AddCapturesPerPlayer) {
@@ -60,8 +60,8 @@ TEST_F(BoardTest, NegativeCapturesUndo) {
 
 TEST_F(BoardTest, IsFull) {
     EXPECT_FALSE(board.isFull());
-    for (int y = 0; y < Board::SIZE; ++y)
-        for (int x = 0; x < Board::SIZE; ++x) board.setCell({x, y}, Cell::BLACK);
+    for (int y = 0; y < Gomoku::BOARD_SIZE; ++y)
+        for (int x = 0; x < Gomoku::BOARD_SIZE; ++x) board.setCell({x, y}, Cell::BLACK);
     EXPECT_TRUE(board.isFull());
     board.setCell({3, 3}, Cell::EMPTY);
     EXPECT_FALSE(board.isFull());

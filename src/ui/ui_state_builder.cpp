@@ -1,8 +1,8 @@
-#include "ui/ui_state_builder.hpp"
-
 #include <array>
 
+#include "app/session.hpp"
 #include "ui/labels.hpp"
+#include "ui/ui_state.hpp"
 
 namespace {
 
@@ -11,17 +11,14 @@ constexpr const char* ENDGAME_WARNING = "Endgame capture rule activated!";
 
 // Stones on the board, each with the number of the move that placed it.
 std::vector<UIState::Stone> buildStones(const Game& game) {
-    std::array<int, Board::SIZE * Board::SIZE> moveNumbers{};
+    std::array<int, Gomoku::CELL_COUNT> moveNumbers{};
     const auto& history = game.getMoveHistory();
-    for (std::size_t i = 0; i < history.size(); ++i)
-        moveNumbers[history[i].pos.y * Board::SIZE + history[i].pos.x] = static_cast<int>(i) + 1;
+    for (std::size_t i = 0; i < history.size(); ++i) moveNumbers[history[i].pos.index()] = static_cast<int>(i) + 1;
 
     std::vector<UIState::Stone> stones;
-    for (int y = 0; y < Board::SIZE; ++y) {
-        for (int x = 0; x < Board::SIZE; ++x) {
-            const Cell cell = game.getBoard().getCell({x, y});
-            if (cell != Cell::EMPTY) stones.push_back({{x, y}, cellToPlayer(cell), moveNumbers[y * Board::SIZE + x]});
-        }
+    for (Position pos : ALL_POSITIONS) {
+        const Cell cell = game.getBoard().getCell(pos);
+        if (cell != Cell::EMPTY) stones.push_back({pos, cellToPlayer(cell), moveNumbers[pos.index()]});
     }
     return stones;
 }
@@ -37,10 +34,8 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
 
     for (Position pos : Rules::findThreats(game.getBoard(), game.getCurrentPlayer()))
         overlays.push_back({pos, Kind::THREAT});
-    for (int y = 0; y < Board::SIZE; ++y)
-        for (int x = 0; x < Board::SIZE; ++x)
-            if (game.checkMoveValidity({x, y}) == MoveFailReason::DOUBLE_THREE)
-                overlays.push_back({{x, y}, Kind::FORBIDDEN});
+    for (Position pos : ALL_POSITIONS)
+        if (game.checkMoveValidity(pos) == MoveFailReason::DOUBLE_THREE) overlays.push_back({pos, Kind::FORBIDDEN});
     for (const MoveScore& suggestion : selectSuggestions(session.getAnalysis()))
         overlays.push_back({suggestion.pos, Kind::SUGGESTION});
     return overlays;

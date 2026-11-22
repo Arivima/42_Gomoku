@@ -1,9 +1,7 @@
-#include "rendering/bottom_bar_renderer.hpp"
-
-#include <string>
 #include <utility>
 
 #include "rendering/layout.hpp"
+#include "rendering/renderers.hpp"
 
 namespace {
 
@@ -16,16 +14,6 @@ constexpr float RING_RADIUS = 7.f;
 constexpr float RING_THICKNESS = 2.f;
 constexpr float LEGEND_ITEM_W = 110.f;
 constexpr float LABEL_GAP = 6.f;  // between a ring and its label
-
-// Text starting at `leftCenter.x`, vertically centred on `leftCenter.y`.
-void drawLabel(const RenderContext& ctx, const std::string& text, sf::Vector2f leftCenter) {
-    sf::Text label(ctx.font, text, FONT_SIZE);
-    const sf::FloatRect bounds = label.getLocalBounds();
-    label.setOrigin({bounds.position.x, bounds.position.y + bounds.size.y / 2.f});
-    label.setPosition(leftCenter);
-    label.setFillColor(ctx.palette.textSecondary);
-    ctx.target.draw(label);
-}
 
 }  // namespace
 
@@ -46,10 +34,10 @@ void drawBottomBar(const RenderContext& ctx) {
     float x = PADDING_X;
     for (const auto& [color, label] : legend) {
         Draw::ring(ctx, {x + RING_RADIUS, centerY}, RING_RADIUS, color, RING_THICKNESS);
-        drawLabel(ctx, label, {x + 2.f * RING_RADIUS + LABEL_GAP, centerY});
+        Draw::anchoredText(ctx, label, FONT_SIZE, {x + 2.f * RING_RADIUS + LABEL_GAP, centerY}, p.textSecondary,
+                           {0.f, 0.5f});
         x += LEGEND_ITEM_W;
     }
 
-    const float shortcutsW = sf::Text(ctx.font, SHORTCUTS, FONT_SIZE).getLocalBounds().size.x;
-    drawLabel(ctx, SHORTCUTS, {WINDOW_W - PADDING_X - shortcutsW, centerY});
+    Draw::anchoredText(ctx, SHORTCUTS, FONT_SIZE, {WINDOW_W - PADDING_X, centerY}, p.textSecondary, {1.f, 0.5f});
 }

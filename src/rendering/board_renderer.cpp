@@ -1,10 +1,9 @@
-#include "rendering/board_renderer.hpp"
-
 #include <algorithm>
 #include <cstdint>
 #include <string>
 
 #include "rendering/layout.hpp"
+#include "rendering/renderers.hpp"
 #include "ui/labels.hpp"
 
 namespace {

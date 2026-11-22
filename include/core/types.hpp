@@ -28,7 +28,15 @@ struct Position {
 
     bool isValid() const { return x >= 0 && x < Gomoku::BOARD_SIZE && y >= 0 && y < Gomoku::BOARD_SIZE; }
     Position moved(Direction d, int steps = 1) const { return {x + d.dx * steps, y + d.dy * steps}; }
+    int index() const { return y * Gomoku::BOARD_SIZE + x; }  // row-major, for flat arrays
 
     bool operator==(const Position& other) const { return x == other.x && y == other.y; }
     bool operator!=(const Position& other) const { return !(*this == other); }
 };
+
+// Every intersection, row by row.
+inline constexpr std::array<Position, Gomoku::CELL_COUNT> ALL_POSITIONS = [] {
+    std::array<Position, Gomoku::CELL_COUNT> all{};
+    for (int i = 0; i < Gomoku::CELL_COUNT; ++i) all[i] = {i % Gomoku::BOARD_SIZE, i / Gomoku::BOARD_SIZE};
+    return all;
+}();

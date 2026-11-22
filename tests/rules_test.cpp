@@ -46,8 +46,8 @@ TEST_F(RulesTest, ApplyThenRevert_RestoresEverything) {
     EXPECT_EQ(board.getCaptures(Player::BLACK), 4);
 
     Rules::revertMove(board, {9, 9}, Player::BLACK, captured);
-    for (int y = 0; y < Board::SIZE; ++y)
-        for (int x = 0; x < Board::SIZE; ++x) EXPECT_EQ(board.getCell({x, y}), before.getCell({x, y}));
+    for (int y = 0; y < Gomoku::BOARD_SIZE; ++y)
+        for (int x = 0; x < Gomoku::BOARD_SIZE; ++x) EXPECT_EQ(board.getCell({x, y}), before.getCell({x, y}));
     EXPECT_EQ(board.getCaptures(Player::BLACK), 0);
     EXPECT_EQ(board.getStoneCount(), before.getStoneCount());
 }

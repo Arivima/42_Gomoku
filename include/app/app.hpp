@@ -5,7 +5,7 @@
 #include "app/session.hpp"
 #include "rendering/start_screen.hpp"
 #include "ui/palette.hpp"
-#include "ui/view_state.hpp"
+#include "ui/ui_state.hpp"
 
 // Window, main loop and input. The game itself lives in Session; drawing in the renderers.
 class GomokuApp {

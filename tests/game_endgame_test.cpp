@@ -22,8 +22,8 @@ protected:
 };
 
 TEST_F(GameEndgameTest, FullBoard_Draw) {
-    for (int y = 0; y < Board::SIZE; ++y)
-        for (int x = 0; x < Board::SIZE; ++x)
+    for (int y = 0; y < Gomoku::BOARD_SIZE; ++y)
+        for (int x = 0; x < Gomoku::BOARD_SIZE; ++x)
             if (x != 0 || y != 0) board.setCell({x, y}, Cell::WHITE);
     Game game(board);
 

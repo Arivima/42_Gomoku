@@ -7,7 +7,20 @@
 #include "ai/ai_engine.hpp"
 #include "app/ai_stats.hpp"
 #include "app/game_config.hpp"
-#include "ui/view_state.hpp"
+
+class Session;
+
+enum class Popup { NONE, ILLEGAL_MOVE, ENDGAME_CAPTURE, GAME_OVER, RULES, HISTORY };
+
+// Interface-only state owned by the app (toggles, hover, open popup). Not part of the game.
+struct ViewState {
+    bool coachEnabled = false;
+    bool debugEnabled = false;
+    std::optional<Position> hoverPos;
+    Popup popup = Popup::NONE;
+    std::string popupMessage;
+    int historyScroll = 0;
+};
 
 // Everything drawn in one frame. Built by buildUIState(); the renderers only read it.
 struct UIState {
@@ -67,3 +80,6 @@ struct UIState {
     std::vector<HistoryRow> history;
     int historyScroll = 0;
 };
+
+// Snapshot of the session and the interface state for the renderers.
+UIState buildUIState(const Session& session, const ViewState& view);

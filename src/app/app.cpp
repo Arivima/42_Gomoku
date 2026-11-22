@@ -3,13 +3,9 @@
 #include <algorithm>
 #include <iostream>
 
-#include "rendering/board_renderer.hpp"
-#include "rendering/bottom_bar_renderer.hpp"
 #include "rendering/layout.hpp"
-#include "rendering/panel_renderer.hpp"
-#include "rendering/popup_renderer.hpp"
+#include "rendering/renderers.hpp"
 #include "ui/labels.hpp"
-#include "ui/ui_state_builder.hpp"
 
 namespace {
 

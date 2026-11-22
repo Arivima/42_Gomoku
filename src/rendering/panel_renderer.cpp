@@ -1,9 +1,8 @@
-#include "rendering/panel_renderer.hpp"
-
 #include <array>
 #include <string>
 
 #include "rendering/layout.hpp"
+#include "rendering/renderers.hpp"
 #include "ui/labels.hpp"
 
 namespace {
@@ -45,15 +44,9 @@ constexpr std::size_t WARNING_WRAP = 40;
 using Section = float (*)(const RenderContext&, const UIState&, float);
 
 float drawTitle(const RenderContext& ctx, float y) {
-    sf::Text title(ctx.font, TITLE, FONT_TITLE);
-    const sf::FloatRect bounds = title.getLocalBounds();
     const float centerX = PANEL_X + PANEL_W / 2.f;
-    title.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y});
-    title.setPosition({centerX, y});
-    title.setFillColor(ctx.palette.text);
-    ctx.target.draw(title);
-    Draw::rect(ctx, {{centerX - bounds.size.x / 2.f, y + bounds.size.y + TITLE_UNDERLINE_GAP}, {bounds.size.x, 2.f}},
-               ctx.palette.accent);
+    const sf::Vector2f size = Draw::anchoredText(ctx, TITLE, FONT_TITLE, {centerX, y}, ctx.palette.text, {0.5f, 0.f});
+    Draw::rect(ctx, {{centerX - size.x / 2.f, y + size.y + TITLE_UNDERLINE_GAP}, {size.x, 2.f}}, ctx.palette.accent);
     return TITLE_BLOCK_H;
 }
 

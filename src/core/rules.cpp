@@ -105,22 +105,18 @@ std::optional<Line> findFiveThrough(const Board& board, Position pos, Player pla
 }
 
 std::optional<Line> findFive(const Board& board, Player player) {
-    for (int y = 0; y < Board::SIZE; ++y)
-        for (int x = 0; x < Board::SIZE; ++x)
-            if (auto line = findFiveThrough(board, {x, y}, player)) return line;
+    for (Position pos : ALL_POSITIONS)
+        if (auto line = findFiveThrough(board, pos, player)) return line;
     return std::nullopt;
 }
 
 bool hasEndgameCapture(const Board& board, Player defender) {
     const Player aligner = opponent(defender);
-    for (int y = 0; y < Board::SIZE; ++y) {
-        for (int x = 0; x < Board::SIZE; ++x) {
-            const Position pos{x, y};
-            if (board.getCell(pos) != Cell::EMPTY || findCaptures(board, pos, defender).empty()) continue;
-            Board after = board;
-            applyMove(after, pos, defender);
-            if (after.getCaptures(defender) >= Gomoku::CAPTURE_WIN || !findFive(after, aligner)) return true;
-        }
+    for (Position pos : ALL_POSITIONS) {
+        if (board.getCell(pos) != Cell::EMPTY || findCaptures(board, pos, defender).empty()) continue;
+        Board after = board;
+        applyMove(after, pos, defender);
+        if (after.getCaptures(defender) >= Gomoku::CAPTURE_WIN || !findFive(after, aligner)) return true;
     }
     return false;
 }
@@ -135,30 +131,27 @@ std::vector<Position> findThreats(const Board& board, Player perspective) {
         }
     };
 
-    for (int y = 0; y < Board::SIZE; ++y) {
-        for (int x = 0; x < Board::SIZE; ++x) {
-            const Position start{x, y};
-            const Cell cell = board.getCell(start);
-            if (cell == Cell::EMPTY) continue;
+    for (Position start : ALL_POSITIONS) {
+        const Cell cell = board.getCell(start);
+        if (cell == Cell::EMPTY) continue;
 
-            for (Direction d : DIRECTIONS) {
-                const Position before = start.moved(d, -1);
-                if (board.getCell(before) == cell) continue;  // not the start of a run
-                int length = 1;
-                while (board.getCell(start.moved(d, length)) == cell) ++length;
-                const Position after = start.moved(d, length);
-                const bool openBefore = isEmptyCell(board, before);
-                const bool openAfter = isEmptyCell(board, after);
+        for (Direction d : DIRECTIONS) {
+            const Position before = start.moved(d, -1);
+            if (board.getCell(before) == cell) continue;  // not the start of a run
+            int length = 1;
+            while (board.getCell(start.moved(d, length)) == cell) ++length;
+            const Position after = start.moved(d, length);
+            const bool openBefore = isEmptyCell(board, before);
+            const bool openAfter = isEmptyCell(board, after);
 
-                if (cell == opp) {
-                    const bool openThree = length == 3 && openBefore && openAfter;
-                    const bool openFour = length == 4 && (openBefore || openAfter);
-                    if (openThree || openFour) addRun(start, d, length);
-                } else {
-                    const bool capturable = length == 2 && ((board.getCell(before) == opp && openAfter) ||
-                                                            (openBefore && board.getCell(after) == opp));
-                    if (capturable) addRun(start, d, length);
-                }
+            if (cell == opp) {
+                const bool openThree = length == 3 && openBefore && openAfter;
+                const bool openFour = length == 4 && (openBefore || openAfter);
+                if (openThree || openFour) addRun(start, d, length);
+            } else {
+                const bool capturable = length == 2 && ((board.getCell(before) == opp && openAfter) ||
+                                                        (openBefore && board.getCell(after) == opp));
+                if (capturable) addRun(start, d, length);
             }
         }
     }

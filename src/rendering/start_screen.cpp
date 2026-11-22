@@ -96,12 +96,7 @@ void StartScreen::draw(const RenderContext& ctx) const {
     const Palette& p = ctx.palette;
     Draw::rect(ctx, {{0.f, 0.f}, {Layout::WINDOW_W, Layout::WINDOW_H}}, p.surface);
 
-    sf::Text title(ctx.font, "Gomoku", FONT_TITLE);
-    const sf::FloatRect bounds = title.getLocalBounds();
-    title.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y});
-    title.setPosition({CENTER_X, TITLE_Y});
-    title.setFillColor(p.text);
-    ctx.target.draw(title);
+    Draw::anchoredText(ctx, "Gomoku", FONT_TITLE, {CENTER_X, TITLE_Y}, p.text, {0.5f, 0.f});
 
     drawGroup(ctx, "Game mode", MODE_Y, {Labels::gameMode(MODES[0]), Labels::gameMode(MODES[1])},
               indexOf(MODES, m_config.mode));

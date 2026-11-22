@@ -27,14 +27,14 @@ void text(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::
     ctx.target.draw(label);
 }
 
-void centeredText(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::Vector2f center,
-                  sf::Color color) {
-    if (utf8.empty()) return;
+sf::Vector2f anchoredText(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::Vector2f pos,
+                          sf::Color color, sf::Vector2f anchor) {
     sf::Text label = makeText(ctx, utf8, size, color);
     const sf::FloatRect bounds = label.getLocalBounds();
-    label.setOrigin(bounds.position + bounds.size / 2.f);
-    label.setPosition(center);
+    label.setOrigin(bounds.position + sf::Vector2f{bounds.size.x * anchor.x, bounds.size.y * anchor.y});
+    label.setPosition(pos);
     ctx.target.draw(label);
+    return bounds.size;
 }
 
 void rect(const RenderContext& ctx, sf::FloatRect area, sf::Color fill, sf::Color outline, float outlineThickness) {

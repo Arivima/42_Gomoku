@@ -40,13 +40,9 @@ int scoreCell(const Board& board, Position pos, Player player) {
 
 MoveScores AiEngine::scoreMoves(const Board& board, Player player) const {
     MoveScores scores;
-    for (int y = 0; y < Board::SIZE; ++y) {
-        for (int x = 0; x < Board::SIZE; ++x) {
-            const Position pos{x, y};
-            if (Rules::checkMove(board, pos, player) == MoveFailReason::NONE)
-                scores.push_back({pos, scoreCell(board, pos, player)});
-        }
-    }
+    for (Position pos : ALL_POSITIONS)
+        if (Rules::checkMove(board, pos, player) == MoveFailReason::NONE)
+            scores.push_back({pos, scoreCell(board, pos, player)});
     std::stable_sort(scores.begin(), scores.end(), byScoreDesc);
     return scores;
 }

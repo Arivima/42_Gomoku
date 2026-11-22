@@ -2,11 +2,11 @@
 
 Cell Board::getCell(Position pos) const {
     if (!pos.isValid()) return Cell::EMPTY;
-    return m_cells[pos.y * SIZE + pos.x];
+    return m_cells[pos.index()];
 }
 
 void Board::setCell(Position pos, Cell cell) {
-    Cell& target = m_cells[pos.y * SIZE + pos.x];
+    Cell& target = m_cells[pos.index()];
     if (target == Cell::EMPTY && cell != Cell::EMPTY) ++m_stoneCount;
     if (target != Cell::EMPTY && cell == Cell::EMPTY) --m_stoneCount;
     target = cell;

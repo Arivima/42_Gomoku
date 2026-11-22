@@ -41,7 +41,7 @@ TEST(AiEngineTest, ScoresOnlyLegalMoves) {
 
     const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK);
 
-    EXPECT_EQ(scores.size(), static_cast<std::size_t>(Board::SIZE * Board::SIZE - 4 - 1));
+    EXPECT_EQ(scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 4 - 1));
     for (const MoveScore& s : scores) {
         EXPECT_EQ(board.getCell(s.pos), Cell::EMPTY);
         EXPECT_NE(s.pos, (Position{9, 9}));
