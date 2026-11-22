@@ -6,7 +6,7 @@
 namespace {
 
 constexpr const char* SHORTCUTS =
-    "R Restart  |  Q Quit  |  Z Undo  |  A Redo  |  C Coach  |  D Debug  |  I Rules  |  H History  |  P Theme";
+    "R Restart  |  Esc Quit  |  Left Undo  |  Right Redo  |  C Coach  |  D Debug  |  I Rules  |  H History  |  P Theme";
 
 constexpr unsigned FONT_SIZE = 13u;
 constexpr float PADDING_X = 20.f;

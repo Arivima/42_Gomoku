@@ -66,6 +66,10 @@ void GomokuApp::keepAspectRatio(sf::Vector2u size) {
 }
 
 void GomokuApp::handleStartScreenEvent(const sf::Event& event) {
+    if (const auto* key = event.getIf<sf::Event::KeyPressed>(); key && key->code == sf::Keyboard::Key::Escape) {
+        m_window.close();
+        return;
+    }
     const auto* click = event.getIf<sf::Event::MouseButtonPressed>();
     if (!click || click->button != sf::Mouse::Button::Left) return;
     if (const auto config = m_startScreen.handleClick(m_window.mapPixelToCoords(click->position))) startGame(*config);
@@ -106,7 +110,7 @@ void GomokuApp::handleKey(sf::Keyboard::Key key) {
             m_startScreen.reset();
             m_onStartScreen = true;
             break;
-        case Key::Q:
+        case Key::Escape:
             m_window.close();
             break;
         case Key::C:
@@ -115,10 +119,10 @@ void GomokuApp::handleKey(sf::Keyboard::Key key) {
         case Key::D:
             m_view.debugEnabled = !m_view.debugEnabled;
             break;
-        case Key::Z:
+        case Key::Left:
             m_session.undo();
             break;
-        case Key::A:
+        case Key::Right:
             m_session.redo();
             break;
         case Key::P:
