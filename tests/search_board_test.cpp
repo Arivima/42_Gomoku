@@ -25,6 +25,19 @@ void expectSame(const SearchBoard& a, const SearchBoard& b) {
     EXPECT_EQ(a.captures(W), b.captures(W));
 }
 
+void expectSameValue(const SearchBoard::LineValue& a, const SearchBoard::LineValue& b) {
+    EXPECT_EQ(a.score, b.score);
+    EXPECT_EQ(a.fours, b.fours);
+    EXPECT_EQ(a.fives, b.fives);
+}
+
+SearchBoard boardWith(std::initializer_list<Position> black, std::initializer_list<Position> white = {}) {
+    Board board;
+    place(board, Player::BLACK, black);
+    place(board, Player::WHITE, white);
+    return SearchBoard(board);
+}
+
 }  // namespace
 
 TEST(SearchBoardTest, CopiesStonesAndCaptures) {
@@ -114,7 +127,62 @@ TEST(SearchBoardTest, RandomMovesThenUndoRestoresEverything) {
             moves.push_back(search.place(SearchBoard::indexOf(pos), color));
             color = SearchBoard::opponentOf(color);
         }
+        expectSameValue(search.total(), search.evaluateFromScratch());  // incremental == full rescan
         for (auto move = moves.rbegin(); move != moves.rend(); ++move) search.undo(*move);
         expectSame(search, before);
+        expectSameValue(search.total(), before.total());
     }
+}
+
+TEST(SearchBoardEvaluationTest, EmptyBoardIsEven) {
+    const SearchBoard search{Board{}};
+    EXPECT_EQ(search.evaluate(B), 0);
+    EXPECT_EQ(search.evaluate(W), 0);
+}
+
+TEST(SearchBoardEvaluationTest, OneSideGainIsTheOtherSideLoss) {
+    const SearchBoard search = boardWith({{9, 9}, {10, 9}}, {{3, 3}});
+    EXPECT_GT(search.evaluate(B), 0);
+    EXPECT_EQ(search.evaluate(B), -search.evaluate(W));
+}
+
+TEST(SearchBoardEvaluationTest, MoreStonesAlignedIsBetter) {
+    const int two = boardWith({{8, 9}, {9, 9}}).evaluate(B);
+    const int three = boardWith({{8, 9}, {9, 9}, {10, 9}}).evaluate(B);
+    const int scattered = boardWith({{2, 2}, {9, 9}, {16, 5}}).evaluate(B);
+    EXPECT_GT(three, two);
+    EXPECT_GT(three, scattered);
+}
+
+TEST(SearchBoardEvaluationTest, OpenThreeBeatsBlockedThree) {
+    const int open = boardWith({{8, 9}, {9, 9}, {10, 9}}, {{0, 0}}).evaluate(B);
+    const int blocked = boardWith({{8, 9}, {9, 9}, {10, 9}}, {{7, 9}}).evaluate(B);
+    const int dead = boardWith({{8, 9}, {9, 9}, {10, 9}}, {{7, 9}, {11, 9}}).evaluate(B);
+    EXPECT_GT(open, blocked);
+    EXPECT_GT(blocked, dead);
+}
+
+TEST(SearchBoardEvaluationTest, CountsFoursAndFives) {
+    SearchBoard search = boardWith({{5, 9}, {6, 9}, {7, 9}, {8, 9}});
+    EXPECT_EQ(search.fours(B), 2);  // open four: completed on either side
+    EXPECT_FALSE(search.hasFive(B));
+
+    search.place(at(9, 9), B);
+    EXPECT_TRUE(search.hasFive(B));
+    EXPECT_FALSE(search.hasFive(W));
+}
+
+TEST(SearchBoardEvaluationTest, DiagonalsAndEdgesCount) {
+    SearchBoard search = boardWith({}, {{18, 0}, {17, 1}, {16, 2}, {15, 3}});
+    EXPECT_EQ(search.fours(W), 1);  // against the corner: only one way to complete
+    search.place(at(14, 4), W);
+    EXPECT_TRUE(search.hasFive(W));
+}
+
+TEST(SearchBoardEvaluationTest, CapturesCount) {
+    Board board;
+    board.addCaptures(Player::WHITE, 6);
+    const SearchBoard search(board);
+    EXPECT_EQ(search.evaluate(W), SearchBoard::CAPTURE_SCORE[3]);
+    EXPECT_EQ(search.evaluate(B), -SearchBoard::CAPTURE_SCORE[3]);
 }

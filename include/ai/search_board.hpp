@@ -10,6 +10,12 @@
 //
 // Cells are stored with a wall all around the 19x19 grid, so walking along a line stops on a wall
 // like on an opponent stone, and a neighbour is just `index + step`.
+//
+// Evaluation. A five needs 5 cells in a row, so every window of 5 cells along a line that holds
+// stones of one color only is a five that can still happen, worth more the fuller it is
+// (WINDOW_SCORE). An open three sits in more such windows than a blocked one, so openness counts
+// without special cases. The board keeps the total up to date: a stone only changes the 4 lines
+// through its cell, and only those are scanned again.
 class SearchBoard {
 public:
     static constexpr int WIDTH = Gomoku::BOARD_SIZE + 2;
@@ -19,6 +25,15 @@ public:
 
     // The 4 line directions as index steps; the 8 neighbours are these and their opposites.
     static constexpr std::array<int, 4> LINE_STEPS{1, WIDTH, WIDTH + 1, WIDTH - 1};
+
+    static constexpr std::array<int, 6> WINDOW_SCORE{0, 1, 6, 40, 250, 10000};       // by stones in the window
+    static constexpr std::array<int, 6> CAPTURE_SCORE{0, 30, 80, 200, 600, 100000};  // by pairs captured
+
+    // Windows of each color: their score (Black's minus White's), and how many hold 4 or 5 stones.
+    struct LineValue {
+        int score = 0;
+        std::array<int, 3> fours{}, fives{};  // indexed by color
+    };
 
     // What place() changed, so undo() can restore it exactly.
     struct Move {
@@ -46,12 +61,23 @@ public:
     Move place(int index, int color);  // puts the stone and removes the pairs it captures
     void undo(const Move& move);
 
+    // How good the position is for `color`: its windows and captures minus the opponent's.
+    int evaluate(int color) const;
+    int fours(int color) const { return m_total.fours[color]; }         // windows one stone short of a five
+    bool hasFive(int color) const { return m_total.fives[color] > 0; }  // five or more aligned
+    LineValue evaluateFromScratch() const;                              // every line scanned again (tests)
+    const LineValue& total() const { return m_total; }
+
 private:
     std::array<std::uint8_t, CELL_COUNT> m_cells;
     std::array<std::uint8_t, CELL_COUNT> m_near{};  // stones within CANDIDATE_REACH of each cell
     std::array<int, 3> m_captures{};                // indexed by color
+    std::array<LineValue, 112> m_lines{};           // 19 rows, 19 columns, 37 + 37 diagonals
+    LineValue m_total;                              // their sum
 
     void put(int index, int color);
     void lift(int index);
     void addNear(int index, int delta);
+    void refreshLines(int index);
+    LineValue scanLine(int line) const;
 };
