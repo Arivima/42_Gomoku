@@ -152,11 +152,10 @@ void Game::resolveMove(Position pos, Player player, MoveResult& result) {
         }
         m_state.pendingWin = win;
         result.endgameCaptureActive = true;
-    } else if (m_board.isFull()) {
-        m_state.status = GameStatus::DRAW;
-        return;
     }
     m_state.currentPlayer = opponent(player);
+    // Nowhere to play (board full, or only forbidden double-threes left): nobody can win any more.
+    if (!m_state.pendingWin && !findLegalMoveNear(Rules::BOARD_CENTER)) m_state.status = GameStatus::DRAW;
 }
 
 void Game::declareWinner(WinInfo win) {
