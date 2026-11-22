@@ -59,6 +59,13 @@ $(TEST_TARGET): $(TEST_SOURCES) $(TEST_HEADERS) $(TEST_OBJECTS)
 	$(CXX) $(CPPFLAGS) -I$(GTEST_ROOT)/include $(CXXFLAGS) $(TEST_SOURCES) $(TEST_OBJECTS) -o $@ \
 		-L$(GTEST_ROOT)/lib -lgtest -lgtest_main -lpthread
 
+# arena: two engine settings play each other, to measure playing strength (see tools/arena.cpp)
+arena: $(BINDIR)/arena
+
+$(BINDIR)/arena: tools/arena.cpp $(TEST_OBJECTS)
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $< $(filter $(OBJDIR)/core/% $(OBJDIR)/ai/%,$(OBJECTS)) -o $@
+
 run: all
 	@./$(NAME)
 
@@ -77,4 +84,4 @@ install-hooks:
 	@chmod +x .git/hooks/pre-commit
 	@echo "$(GREEN)Git hooks installed$(RESET)"
 
-.PHONY: all test run clean fclean re install-hooks
+.PHONY: all test arena run clean fclean re install-hooks

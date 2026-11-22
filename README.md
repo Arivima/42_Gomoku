@@ -23,6 +23,7 @@ Prérequis : macOS avec [Homebrew](https://brew.sh), SFML 3, un compilateur C++1
 | `make` / `make all` / `make Gomoku` | Compile l'exécutable `./Gomoku` (sans relink : un second `make` ne fait rien) |
 | `make run` | Compile puis lance le jeu |
 | `make test` | Compile et lance les tests Google Test (`bin/GomokuTests`) |
+| `make arena` | Compile `bin/arena`, qui fait s'affronter deux réglages de l'IA pour mesurer sa force : `./bin/arena 10 4 10` joue profondeur 10 contre profondeur 4 sur 10 ouvertures, couleurs échangées |
 | `make clean` | Supprime les objets (`obj/`) |
 | `make fclean` | Supprime les objets, les tests et `./Gomoku` |
 | `make re` | `fclean` puis `all` |
