@@ -48,6 +48,8 @@ public:
     bool isGameOver() const { return m_state.status != GameStatus::PLAYING; }
     const std::optional<WinInfo>& getWinInfo() const { return m_state.winInfo; }
     bool isEndgamePending() const { return m_state.pendingWin.has_value(); }
+    // The five waiting for the opponent's answer (endgame capture rule), if any.
+    const std::optional<WinInfo>& getPendingWin() const { return m_state.pendingWin; }
     const std::vector<MoveRecord>& getMoveHistory() const { return m_history; }
 
 private:

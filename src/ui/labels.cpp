@@ -84,4 +84,13 @@ std::string gameOver(const Game& game) {
     return win->byCaptureWin ? winner + " gagne par capture ! (10 pierres)" : winner + " gagne par alignement !";
 }
 
+std::string endgameWarning(Player aligner) {
+    const std::string winner = colorName(aligner);
+    const std::string defender = colorName(opponent(aligner));
+    return winner + " a aligné 5 pierres (cercles violets). " + defender +
+           " a un seul tour pour casser l'alignement par une capture, ou atteindre " +
+           std::to_string(Gomoku::CAPTURE_WIN) + " captures, en jouant sur une case violette. Sinon, " + winner +
+           " gagne.";
+}
+
 }  // namespace Labels

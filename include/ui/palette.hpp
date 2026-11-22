@@ -22,6 +22,7 @@ struct Palette {
     sf::Color ringSuggestion;  // green  — coach suggestions
     sf::Color ringWinLine;     // blue   — winning alignment
     sf::Color captureMark;     // red ×  — stones captured by the last move
+    sf::Color ringEndgame;     // violet — five that may still be broken, and the captures that break it
 
     // Debug candidates
     sf::Color candidateBadge;
@@ -60,6 +61,7 @@ struct Palette {
         p.ringSuggestion = sf::Color(50, 200, 50);
         p.ringWinLine = sf::Color(30, 144, 255);
         p.captureMark = sf::Color(200, 20, 20);
+        p.ringEndgame = sf::Color(190, 60, 230);
         p.surface = sf::Color(40, 45, 55);
         p.surfaceSecondary = sf::Color(25, 28, 35);
         p.border = sf::Color(70, 75, 85);
@@ -86,6 +88,7 @@ struct Palette {
         p.ringSuggestion = sf::Color(30, 160, 50);
         p.ringWinLine = sf::Color(0, 110, 230);
         p.captureMark = sf::Color(190, 0, 0);
+        p.ringEndgame = sf::Color(150, 30, 200);
         p.surface = sf::Color(245, 245, 250);
         p.surfaceSecondary = sf::Color(228, 228, 236);
         p.border = sf::Color(200, 200, 210);

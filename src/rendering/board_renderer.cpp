@@ -97,6 +97,8 @@ sf::Color overlayColor(const Palette& p, UIState::OverlayKind kind) {
             return p.ringWinLine;
         case UIState::OverlayKind::CAPTURED:
             return p.captureMark;
+        case UIState::OverlayKind::ENDGAME:
+            return p.ringEndgame;
     }
     return p.ringLastMove;
 }

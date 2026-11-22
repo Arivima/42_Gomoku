@@ -7,7 +7,6 @@
 namespace {
 
 constexpr std::size_t DEBUG_CANDIDATES = 5;
-constexpr const char* ENDGAME_WARNING = "Règle de capture de fin de partie activée !";
 
 // Stones on the board, each with the number of the move that placed it.
 std::vector<UIState::Stone> buildStones(const Game& game) {
@@ -37,10 +36,14 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
     }
     if (const auto& win = game.getWinInfo(); win && !win->byCaptureWin)
         for (Position pos : win->stones) overlays.push_back({pos, Kind::WIN_LINE});
+    if (const auto& pending = game.getPendingWin()) {
+        for (Position pos : pending->stones) overlays.push_back({pos, Kind::ENDGAME});
+        for (Position pos : session.getHints().endgameCaptures) overlays.push_back({pos, Kind::ENDGAME});
+    }
     if (!coachEnabled || game.isGameOver()) return overlays;
 
-    for (Position pos : session.getCoachHints().threats) overlays.push_back({pos, Kind::THREAT});
-    for (Position pos : session.getCoachHints().forbidden) overlays.push_back({pos, Kind::FORBIDDEN});
+    for (Position pos : session.getHints().threats) overlays.push_back({pos, Kind::THREAT});
+    for (Position pos : session.getHints().forbidden) overlays.push_back({pos, Kind::FORBIDDEN});
     if (const MoveScores* analysis = session.getAnalysis())
         for (const MoveScore& suggestion : selectSuggestions(*analysis))
             overlays.push_back({suggestion.pos, Kind::SUGGESTION});
@@ -115,7 +118,7 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.blackCaptures = board.getCaptures(Player::BLACK);
     state.whiteCaptures = board.getCaptures(Player::WHITE);
     if (session.getConfig().mode == GameMode::HUMAN_VS_AI) state.aiStats = session.getAiStats();
-    if (game.isEndgamePending()) state.warning = ENDGAME_WARNING;
+    if (const auto& pending = game.getPendingWin()) state.warning = Labels::endgameWarning(pending->winner);
     if (view.coachEnabled && state.hoverPos) state.hoveredCell = buildCellInfo(session, *state.hoverPos);
 
     // Popups

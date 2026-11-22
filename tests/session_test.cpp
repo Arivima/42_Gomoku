@@ -127,7 +127,7 @@ TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
     EXPECT_TRUE(session.getLastAiSearch().empty());
 }
 
-TEST(SessionTest, CoachHintsFollowThePosition) {
+TEST(SessionTest, HintsFollowThePosition) {
     Session session;
     session.start(GameConfig{});
     // Black builds .XX. horizontally and vertically around (9,9); White plays far away.
@@ -135,10 +135,10 @@ TEST(SessionTest, CoachHintsFollowThePosition) {
                          Position{9, 8}, Position{0, 6}})
         session.playHuman(pos);
 
-    const auto& forbidden = session.getCoachHints().forbidden;
+    const auto& forbidden = session.getHints().forbidden;
     EXPECT_NE(std::find(forbidden.begin(), forbidden.end(), Position{9, 9}), forbidden.end());
 
     session.undo();  // White to move: (9,9) is not a double-three for White
-    const auto& forWhite = session.getCoachHints().forbidden;
+    const auto& forWhite = session.getHints().forbidden;
     EXPECT_EQ(std::find(forWhite.begin(), forWhite.end(), Position{9, 9}), forWhite.end());
 }

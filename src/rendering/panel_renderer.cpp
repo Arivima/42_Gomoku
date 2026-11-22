@@ -34,11 +34,10 @@ constexpr float CAPTURE_DETAIL_X = 140.f;
 
 constexpr std::array<float, 4> STATS_COLUMNS = {100.f, 170.f, 240.f, 310.f};  // last, min, max, avg
 
-constexpr float WARNING_H = 110.f;
 constexpr float WARNING_PADDING = 10.f;
 constexpr float WARNING_BODY_Y = 32.f;
 constexpr float WARNING_LINE_H = 20.f;
-constexpr std::size_t WARNING_WRAP = 40;
+constexpr std::size_t WARNING_WRAP = 52;
 
 // Each section draws itself from `y` and returns the height it used.
 using Section = float (*)(const RenderContext&, const UIState&, float);
@@ -124,15 +123,17 @@ float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
 
 float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
-    Draw::rect(ctx, {{PANEL_X, y}, {PANEL_W, WARNING_H}}, p.warningBackground, p.accentWarning, 2.f);
-    Draw::text(ctx, "! Attention", FONT_BODY, {PANEL_X + WARNING_PADDING, y + WARNING_PADDING}, p.warningText);
-
+    const std::vector<std::string> lines = Draw::wrap(*state.warning, WARNING_WRAP);
+    const float height = WARNING_BODY_Y + lines.size() * WARNING_LINE_H + WARNING_PADDING;
+    Draw::rect(ctx, {{PANEL_X, y}, {PANEL_W, height}}, p.warningBackground, p.accentWarning, 2.f);
+    Draw::text(ctx, "! Capture de fin de partie", FONT_BODY, {PANEL_X + WARNING_PADDING, y + WARNING_PADDING},
+               p.warningText);
     float lineY = y + WARNING_BODY_Y;
-    for (const std::string& line : Draw::wrap(*state.warning, WARNING_WRAP)) {
+    for (const std::string& line : lines) {
         Draw::text(ctx, line, FONT_SMALL, {PANEL_X + WARNING_PADDING, lineY}, p.text);
         lineY += WARNING_LINE_H;
     }
-    return WARNING_H;
+    return height;
 }
 
 float drawCellInfo(const RenderContext& ctx, const UIState& state, float y) {

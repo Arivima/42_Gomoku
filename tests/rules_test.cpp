@@ -103,3 +103,14 @@ TEST_F(RulesTest, FindThreats_OwnCapturablePair) {
     EXPECT_TRUE(contains(threats, {5, 5}));
     EXPECT_TRUE(contains(threats, {6, 5}));
 }
+
+// B(7,10) and B(7,9) form a vertical pair flanked by W(7,8): playing (7,11) captures it and breaks the five.
+TEST_F(RulesTest, FindEndgameCaptures_ListsTheBreakingCapture) {
+    place(board, Player::BLACK, {{5, 9}, {6, 9}, {7, 9}, {8, 9}, {9, 9}, {7, 10}});
+    place(board, Player::WHITE, {{7, 8}});
+
+    const auto saving = Rules::findEndgameCaptures(board, Player::WHITE);
+
+    ASSERT_EQ(saving.size(), 1u);
+    EXPECT_EQ(saving[0], (Position{7, 11}));
+}

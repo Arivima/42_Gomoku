@@ -62,11 +62,14 @@ void Session::onPositionChanged() {
     ++m_positionVersion;
     m_analysis.reset();
 
-    m_coachHints = {};
+    m_hints = {};
     if (m_game.isGameOver()) return;
+    const Board& board = m_game.getBoard();
+    const Player player = m_game.getCurrentPlayer();
     for (Position pos : ALL_POSITIONS)
-        if (m_game.checkMoveValidity(pos) == MoveFailReason::DOUBLE_THREE) m_coachHints.forbidden.push_back(pos);
-    m_coachHints.threats = Rules::findThreats(m_game.getBoard(), m_game.getCurrentPlayer());
+        if (m_game.checkMoveValidity(pos) == MoveFailReason::DOUBLE_THREE) m_hints.forbidden.push_back(pos);
+    m_hints.threats = Rules::findThreats(board, player);
+    if (m_game.isEndgamePending()) m_hints.endgameCaptures = Rules::findEndgameCaptures(board, player);
 }
 
 void Session::collectSearch() {

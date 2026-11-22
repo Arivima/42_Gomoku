@@ -15,10 +15,11 @@
 // serves the AI's move and the coach/debug views: one search per position, at most one at a time.
 class Session {
 public:
-    // Coach rings of the current position, computed once per position.
-    struct CoachHints {
-        std::vector<Position> forbidden;  // double-threes for the player to move
-        std::vector<Position> threats;
+    // Board hints of the current position, computed once per position.
+    struct PositionHints {
+        std::vector<Position> forbidden;        // double-threes for the player to move (coach)
+        std::vector<Position> threats;          // (coach)
+        std::vector<Position> endgameCaptures;  // captures that answer a pending five
     };
 
     void start(const GameConfig& config);
@@ -47,7 +48,7 @@ public:
     // Scores of every legal move in the current position; nullptr until its search is done.
     const MoveScores* getAnalysis() const { return m_analysis ? &m_analysis->scores : nullptr; }
 
-    const CoachHints& getCoachHints() const { return m_coachHints; }
+    const PositionHints& getHints() const { return m_hints; }
 
     // The scores the AI saw before its last move (debug view). Empty before its first move.
     const MoveScores& getLastAiSearch() const { return m_lastAiSearch; }
@@ -67,7 +68,7 @@ private:
     std::future<Search> m_search;      // running search, if any
     std::optional<Search> m_analysis;  // finished search of the current position
     MoveScores m_lastAiSearch;
-    CoachHints m_coachHints;
+    PositionHints m_hints;
 
     MoveResult play(Position pos);
     void onPositionChanged();

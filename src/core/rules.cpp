@@ -110,15 +110,16 @@ std::optional<Line> findFive(const Board& board, Player player) {
     return std::nullopt;
 }
 
-bool hasEndgameCapture(const Board& board, Player defender) {
+std::vector<Position> findEndgameCaptures(const Board& board, Player defender) {
     const Player aligner = opponent(defender);
+    std::vector<Position> saving;
     for (Position pos : ALL_POSITIONS) {
         if (board.getCell(pos) != Cell::EMPTY || findCaptures(board, pos, defender).empty()) continue;
         Board after = board;
         applyMove(after, pos, defender);
-        if (after.getCaptures(defender) >= Gomoku::CAPTURE_WIN || !findFive(after, aligner)) return true;
+        if (after.getCaptures(defender) >= Gomoku::CAPTURE_WIN || !findFive(after, aligner)) saving.push_back(pos);
     }
-    return false;
+    return saving;
 }
 
 std::vector<Position> findThreats(const Board& board, Player perspective) {

@@ -24,7 +24,7 @@ struct ViewState {
 
 // Everything drawn in one frame. Built by buildUIState(); the renderers only read it.
 struct UIState {
-    enum class OverlayKind { LAST_MOVE, FORBIDDEN, THREAT, SUGGESTION, WIN_LINE, CAPTURED };
+    enum class OverlayKind { LAST_MOVE, FORBIDDEN, THREAT, SUGGESTION, WIN_LINE, CAPTURED, ENDGAME };
 
     struct Overlay {
         Position pos;

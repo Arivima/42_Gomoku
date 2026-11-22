@@ -20,6 +20,8 @@ std::string coord(Position pos);                                  // "H12"
 std::string time(Timestamp timestamp);                            // "17:05:42"
 std::string failReason(MoveFailReason reason);                    // "Double-trois interdit"
 std::string turn(const Game& game, const GameConfig& config);  // "Tour 12  ·  IA (Blanc)", "Noir gagne !  ·  tour 37"
-std::string gameOver(const Game& game);                        // "Noir gagne par alignement !"
+std::string gameOver(const Game& game);
+std::string endgameWarning(Player aligner);  // who aligned, what the opponent may still do                        //
+                                             // "Noir gagne par alignement !"
 
 }  // namespace Labels

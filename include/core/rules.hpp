@@ -35,9 +35,12 @@ std::optional<Line> findFiveThrough(const Board& board, Position pos, Player pla
 // Any line of 5+ stones of `player` on the board.
 std::optional<Line> findFive(const Board& board, Player player);
 
-// Endgame capture rule: after the opponent aligned five, can `defender` play a capture that
-// either breaks every five of the opponent or brings `defender` to CAPTURE_WIN?
-bool hasEndgameCapture(const Board& board, Player defender);
+// Endgame capture rule: after the opponent aligned five, the cells where `defender` can play a
+// capture that either breaks every five of the opponent or brings `defender` to CAPTURE_WIN.
+std::vector<Position> findEndgameCaptures(const Board& board, Player defender);
+inline bool hasEndgameCapture(const Board& board, Player defender) {
+    return !findEndgameCaptures(board, defender).empty();
+}
 
 // Coach overlay: open threes / fours of the opponent, and pairs of `perspective`
 // that the opponent can capture on the next move.
