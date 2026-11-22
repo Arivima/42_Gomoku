@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <thread>
 
@@ -124,4 +125,20 @@ TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
 
     session.undo();
     EXPECT_TRUE(session.getLastAiSearch().empty());
+}
+
+TEST(SessionTest, CoachHintsFollowThePosition) {
+    Session session;
+    session.start(GameConfig{});
+    // Black builds .XX. horizontally and vertically around (9,9); White plays far away.
+    for (Position pos : {Position{7, 9}, Position{0, 0}, Position{8, 9}, Position{0, 2}, Position{9, 7}, Position{0, 4},
+                         Position{9, 8}, Position{0, 6}})
+        session.playHuman(pos);
+
+    const auto& forbidden = session.getCoachHints().forbidden;
+    EXPECT_NE(std::find(forbidden.begin(), forbidden.end(), Position{9, 9}), forbidden.end());
+
+    session.undo();  // White to move: (9,9) is not a double-three for White
+    const auto& forWhite = session.getCoachHints().forbidden;
+    EXPECT_EQ(std::find(forWhite.begin(), forWhite.end(), Position{9, 9}), forWhite.end());
 }

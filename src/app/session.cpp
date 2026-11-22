@@ -58,6 +58,12 @@ MoveResult Session::play(Position pos) {
 void Session::onPositionChanged() {
     ++m_positionVersion;
     m_analysis.reset();
+
+    m_coachHints = {};
+    if (m_game.isGameOver()) return;
+    for (Position pos : ALL_POSITIONS)
+        if (m_game.checkMoveValidity(pos) == MoveFailReason::DOUBLE_THREE) m_coachHints.forbidden.push_back(pos);
+    m_coachHints.threats = Rules::findThreats(m_game.getBoard(), m_game.getCurrentPlayer());
 }
 
 void Session::collectSearch() {

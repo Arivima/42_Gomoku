@@ -32,10 +32,8 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
     if (!game.getMoveHistory().empty()) overlays.push_back({game.getMoveHistory().back().pos, Kind::LAST_MOVE});
     if (!coachEnabled || game.isGameOver()) return overlays;
 
-    for (Position pos : Rules::findThreats(game.getBoard(), game.getCurrentPlayer()))
-        overlays.push_back({pos, Kind::THREAT});
-    for (Position pos : ALL_POSITIONS)
-        if (game.checkMoveValidity(pos) == MoveFailReason::DOUBLE_THREE) overlays.push_back({pos, Kind::FORBIDDEN});
+    for (Position pos : session.getCoachHints().threats) overlays.push_back({pos, Kind::THREAT});
+    for (Position pos : session.getCoachHints().forbidden) overlays.push_back({pos, Kind::FORBIDDEN});
     if (const MoveScores* analysis = session.getAnalysis())
         for (const MoveScore& suggestion : selectSuggestions(*analysis))
             overlays.push_back({suggestion.pos, Kind::SUGGESTION});
