@@ -40,6 +40,7 @@ public:
         std::vector<Position> endgameCaptures;  // captures that answer a pending five
     };
 
+    explicit Session(SearchLimits limits = {}) : m_ai(limits) {}
     ~Session();  // stops the running search instead of waiting for it
 
     void start(const GameConfig& config);

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
+
 #include "ai/ai_engine.hpp"
 #include "test_helpers.hpp"
 
@@ -55,45 +57,63 @@ TEST(MoveSelectionTest, SelectSuggestions_AlwaysTheBestOne) {
 TEST(AiEngineTest, ScoresOnlyLegalMoves) {
     Board board;
     place(board, Player::BLACK, {{7, 9}, {8, 9}, {9, 7}, {9, 8}});  // (9,9) is a double-three for Black
-
     SearchProgress progress;
-    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK, progress);
 
-    EXPECT_EQ(scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 4 - 1));
-    for (const MoveScore& s : scores) {
-        EXPECT_EQ(board.getCell(s.pos), Cell::EMPTY);
-        EXPECT_NE(s.pos, (Position{9, 9}));
-    }
+    const MoveScores scores = AiEngine({3, 10'000}).scoreMoves(board, Player::BLACK, progress);
+
+    ASSERT_FALSE(scores.empty());
+    for (const MoveScore& s : scores) EXPECT_EQ(Rules::checkMove(board, s.pos, Player::BLACK), MoveFailReason::NONE);
 }
 
 TEST(AiEngineTest, ScoresAreSortedBestFirst) {
     Board board;
     place(board, Player::WHITE, {{9, 9}, {10, 9}, {11, 9}});
-
     SearchProgress progress;
-    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK, progress);
+
+    const MoveScores scores = AiEngine({3, 10'000}).scoreMoves(board, Player::BLACK, progress);
 
     for (std::size_t i = 1; i < scores.size(); ++i) EXPECT_GE(scores[i - 1].score, scores[i].score);
 }
 
-TEST(AiEngineTest, PublishesItsProgress) {
+TEST(AiEngineTest, DeepensUpToTheLimitAndPublishesItsProgress) {
     Board board;
-    place(board, Player::WHITE, {{9, 9}, {10, 9}});
+    place(board, Player::WHITE, {{9, 9}, {10, 10}});
+    place(board, Player::BLACK, {{10, 9}});
     SearchProgress progress;
 
-    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK, progress);
+    const MoveScores scores = AiEngine({4, 10'000}).scoreMoves(board, Player::BLACK, progress);
 
-    EXPECT_EQ(progress.depth, 1);
-    EXPECT_EQ(progress.nodes, static_cast<long long>(scores.size()));
+    EXPECT_EQ(progress.depth, 4);
+    EXPECT_GT(progress.nodes, static_cast<long long>(scores.size()));
     EXPECT_EQ(progress.bestIndex, scores.front().pos.index());
     EXPECT_EQ(progress.bestScore, scores.front().score);
 }
 
 TEST(AiEngineTest, StopsWhenAsked) {
+    Board board;
+    place(board, Player::WHITE, {{9, 9}, {10, 10}});
     SearchProgress progress;
     progress.stop = true;
 
-    EXPECT_TRUE(AiEngine{}.scoreMoves(Board{}, Player::BLACK, progress).empty());
+    AiEngine({10, 10'000}).scoreMoves(board, Player::BLACK, progress);
+
+    EXPECT_LT(progress.nodes, 100);
+}
+
+// Out of time, the engine answers with the last pass it completed.
+TEST(AiEngineTest, AnswersWithinItsTimeBudget) {
+    Board board;
+    place(board, Player::WHITE, {{9, 9}, {10, 10}, {8, 10}});
+    place(board, Player::BLACK, {{10, 9}, {9, 10}});
+    SearchProgress progress;
+    const auto start = std::chrono::steady_clock::now();
+
+    const MoveScores scores = AiEngine({30, 50}).scoreMoves(board, Player::BLACK, progress);
+
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+    EXPECT_FALSE(scores.empty());
+    EXPECT_LT(ms.count(), 200);
+    EXPECT_GE(progress.depth, 1);
 }
 
 TEST(MoveSelectionTest, PickColor_TakesThePlayerToMoveWhenItIsEven) {

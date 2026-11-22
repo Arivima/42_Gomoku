@@ -1,5 +1,8 @@
 #pragma once
 
+#include <chrono>
+#include <vector>
+
 #include "ai/ai_engine.hpp"
 #include "ai/move_generator.hpp"
 #include "ai/search_board.hpp"
@@ -9,6 +12,11 @@
 //     score(position) = max over the moves of  -score(position after the move).
 // Alpha-beta pruning skips the moves that cannot change the result: once a move is known to be
 // worse than one already found elsewhere, its remaining answers are not searched.
+//
+// Iterative deepening: the position is searched 1 move ahead, then 2, then 3... Each pass is much
+// longer than the previous ones together, so the earlier passes cost little, and they give the
+// next one the best move to try first. It also means there is always a complete answer to return
+// when time runs out.
 class Search {
 public:
     // A won position, minus the number of moves to get there: the AI prefers the fastest win
@@ -21,7 +29,10 @@ public:
     static constexpr int ROOT_WIDTH = 16;
     static constexpr int widthAt(int ply) { return ply <= 2 ? 10 : 6; }
 
-    // The best legal moves with their score `depth` moves ahead, best first.
+    // The best legal moves, best first, searched as deep as `limits` allow.
+    MoveScores run(SearchLimits limits);
+
+    // The same at one fixed depth, without time limit.
     MoveScores scoreMoves(int depth);
 
 private:
@@ -29,7 +40,14 @@ private:
     const Player m_player;
     SearchBoard m_board;
     SearchProgress& m_progress;
+    std::vector<RatedMove> m_rootMoves;  // best first, reordered after each pass
+    std::chrono::steady_clock::time_point m_deadline = std::chrono::steady_clock::time_point::max();
+    bool m_aborted = false;  // out of time or asked to stop: the current pass is dropped
 
-    MoveList rootMoves() const;
+    bool searchRoot(int depth);
+    MoveScores rootScores() const;
+    bool outOfTime();
+
+    MoveList legalRootMoves() const;
     int negamax(int depth, int ply, int alpha, int beta, int color);
 };

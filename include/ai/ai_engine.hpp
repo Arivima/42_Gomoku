@@ -29,12 +29,23 @@ struct SearchProgress {
     }
 };
 
-// Scores every legal move of a position, best first.
-// Placeholder one-ply heuristic: the minimax engine (branch mainhi) will replace scoreMoves(),
-// return the same kind of list and fill `progress` as it goes.
+// How far a search may go: it deepens one move at a time and stops at `maxDepth`, or when the
+// time left is too short for a deeper pass. The subject asks for 10 moves ahead in less than
+// 500 ms on average.
+struct SearchLimits {
+    int maxDepth = 10;
+    int timeMs = 400;
+};
+
+// The AI: scores the best legal moves of a position, best first, with the minimax search
+// (see ai/search.hpp) and fills `progress` as it goes. Scores are for the player to move.
 class AiEngine {
 public:
+    explicit AiEngine(SearchLimits limits = {}) : m_limits(limits) {}
     MoveScores scoreMoves(const Board& board, Player player, SearchProgress& progress) const;
+
+private:
+    SearchLimits m_limits;
 };
 
 // The move the AI plays: the highest score. nullopt when there is no legal move.

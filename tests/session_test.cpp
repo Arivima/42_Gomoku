@@ -8,6 +8,8 @@
 
 namespace {
 
+const SearchLimits FAST{2, 10'000};  // shallow searches, never cut by the clock: quick and repeatable
+
 GameConfig humanVsAi(Seat humanSeat) { return {GameMode::HUMAN_VS_AI, humanSeat, OpeningRule::STANDARD}; }
 
 // The search runs in the background: call update() like the main loop does until it answers.
@@ -30,7 +32,7 @@ const Session::SearchResult* waitForAnalysis(Session& session) {
 }  // namespace
 
 TEST(SessionTest, HumanCannotPlayOnTheAiTurn) {
-    Session session;
+    Session session(FAST);
     session.start(humanVsAi(Seat::SECOND));  // the AI plays Black, so it starts
 
     EXPECT_TRUE(session.isAiTurn());
@@ -39,7 +41,7 @@ TEST(SessionTest, HumanCannotPlayOnTheAiTurn) {
 }
 
 TEST(SessionTest, AiPlaysOnlyOnItsTurn) {
-    Session session;
+    Session session(FAST);
     session.start(humanVsAi(Seat::FIRST));
 
     EXPECT_FALSE(session.update(false).has_value());
@@ -55,7 +57,7 @@ TEST(SessionTest, AiPlaysOnlyOnItsTurn) {
 }
 
 TEST(SessionTest, AiAgainstAiPlaysBothSides) {
-    Session session;
+    Session session(FAST);
     session.start({GameMode::AI_VS_AI, Seat::FIRST, OpeningRule::STANDARD});
 
     EXPECT_TRUE(session.isAiTurn());
@@ -71,7 +73,7 @@ TEST(SessionTest, AiAgainstAiPlaysBothSides) {
 }
 
 TEST(SessionTest, AiWaitsWhileItMayNotPlay) {
-    Session session;
+    Session session(FAST);
     session.start({GameMode::AI_VS_AI, Seat::FIRST, OpeningRule::STANDARD});
 
     for (int frame = 0; frame < 50; ++frame) {
@@ -85,7 +87,7 @@ TEST(SessionTest, AiWaitsWhileItMayNotPlay) {
 
 // The engine knows nothing about openings: the session only lets it play what the game accepts.
 TEST(SessionTest, AiFollowsTheProOpening) {
-    Session session;
+    Session session(FAST);
     session.start({GameMode::HUMAN_VS_AI, Seat::SECOND, OpeningRule::PRO});
 
     ASSERT_TRUE(waitForAiMove(session).has_value());
@@ -98,7 +100,7 @@ TEST(SessionTest, AiFollowsTheProOpening) {
 }
 
 TEST(SessionTest, SwapBetweenHumans) {
-    Session session;
+    Session session(FAST);
     session.start({GameMode::HUMAN_VS_HUMAN, Seat::FIRST, OpeningRule::SWAP});
     for (Position pos : {Position{9, 9}, Position{10, 9}, Position{9, 10}}) session.playHuman(pos);
 
@@ -111,7 +113,7 @@ TEST(SessionTest, SwapBetweenHumans) {
 
 // The human places the 3 stones; the AI chooses, then plays its color if it is White's turn.
 TEST(SessionTest, AiMakesTheSwapChoice) {
-    Session session;
+    Session session(FAST);
     session.start({GameMode::HUMAN_VS_AI, Seat::FIRST, OpeningRule::SWAP2});
     for (Position pos : {Position{9, 9}, Position{10, 9}, Position{9, 10}}) session.playHuman(pos);
     EXPECT_TRUE(session.isAiTurn());
@@ -130,7 +132,7 @@ TEST(SessionTest, AiMakesTheSwapChoice) {
 
 // Undo against the AI stops on the human's color choice, which they can make again.
 TEST(SessionTest, UndoBackToTheHumanColorChoice) {
-    Session session;
+    Session session(FAST);
     session.start({GameMode::HUMAN_VS_AI, Seat::SECOND, OpeningRule::SWAP});
     for (int i = 0; i < 3; ++i) waitForAiMove(session);  // the AI places the 3 stones
     ASSERT_TRUE(session.chooseColor(ColorChoice::WHITE));
@@ -147,7 +149,7 @@ TEST(SessionTest, UndoBackToTheHumanColorChoice) {
 }
 
 TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
-    Session session;
+    Session session(FAST);
     session.start(humanVsAi(Seat::FIRST));
     session.playHuman({9, 9});
     waitForAiMove(session);
@@ -166,7 +168,7 @@ TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
 }
 
 TEST(SessionTest, UndoBetweenHumansIsOneMove) {
-    Session session;
+    Session session(FAST);
     session.start(GameConfig{});
     session.playHuman({9, 9});
     session.playHuman({3, 3});
@@ -178,7 +180,7 @@ TEST(SessionTest, UndoBetweenHumansIsOneMove) {
 }
 
 TEST(SessionTest, AnalysisOnlyWhenAsked) {
-    Session session;
+    Session session(FAST);
     session.start(GameConfig{});
 
     session.update(false);
@@ -186,12 +188,12 @@ TEST(SessionTest, AnalysisOnlyWhenAsked) {
     EXPECT_FALSE(session.isSearching());
     EXPECT_EQ(session.getAnalysis(), nullptr);
     ASSERT_NE(waitForAnalysis(session), nullptr);
-    EXPECT_EQ(session.getAnalysis()->scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT));
+    EXPECT_EQ(session.getAnalysis()->scores.front().pos, Rules::BOARD_CENTER);
 }
 
 // A search started before a move describes the old position: it must not be shown afterwards.
 TEST(SessionTest, StaleSearchIsDropped) {
-    Session session;
+    Session session(FAST);
     session.start(GameConfig{});
     session.update(true);  // starts a search of the empty board
     session.playHuman({9, 9});
@@ -199,12 +201,13 @@ TEST(SessionTest, StaleSearchIsDropped) {
     const Session::SearchResult* analysis = waitForAnalysis(session);
 
     ASSERT_NE(analysis, nullptr);
-    EXPECT_EQ(analysis->scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));
+    EXPECT_GT(analysis->scores.size(), 1u);  // not the lone centre move of the empty board
+    for (const MoveScore& move : analysis->scores) EXPECT_NE(move.pos, (Position{9, 9}));
 }
 
 // The debug view follows the running search of the current position, and only that one.
 TEST(SessionTest, LiveSearchOnlyForTheCurrentPosition) {
-    Session session;
+    Session session(FAST);
     session.start(GameConfig{});
     EXPECT_FALSE(session.getLiveSearch().has_value());
 
@@ -217,11 +220,11 @@ TEST(SessionTest, LiveSearchOnlyForTheCurrentPosition) {
 
     waitForAnalysis(session);
     EXPECT_FALSE(session.getLiveSearch().has_value());
-    EXPECT_EQ(session.getAnalysis()->nodes, static_cast<long long>(Gomoku::CELL_COUNT - 1));
+    EXPECT_GT(session.getAnalysis()->nodes, 0);
 }
 
 TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
-    Session session;
+    Session session(FAST);
     session.start(humanVsAi(Seat::FIRST));
     session.playHuman({9, 9});
     EXPECT_EQ(session.getLastAiSearch(), nullptr);
@@ -230,8 +233,7 @@ TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
 
     const Session::SearchResult* search = session.getLastAiSearch();
     ASSERT_NE(search, nullptr);
-    EXPECT_EQ(search->scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));  // the position before
-    EXPECT_EQ(search->depth, 1);
+    EXPECT_EQ(search->depth, FAST.maxDepth);
     EXPECT_EQ(session.getGame().getMoveHistory().back().pos, *bestMove(search->scores));
 
     session.undo();
@@ -239,7 +241,7 @@ TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
 }
 
 TEST(SessionTest, HintsFollowThePosition) {
-    Session session;
+    Session session(FAST);
     session.start(GameConfig{});
     // Black builds .XX. horizontally and vertically around (9,9); White plays far away.
     for (Position pos : {Position{7, 9}, Position{0, 0}, Position{8, 9}, Position{0, 2}, Position{9, 7}, Position{0, 4},
