@@ -207,7 +207,7 @@ void GomokuApp::render() {
         const UIState state = buildUIState(m_session, m_view);
         drawBoard(ctx, state);
         drawPanel(ctx, state);
-        drawBottomBar(ctx);
+        drawBottomBar(ctx, state);
         drawPopup(ctx, state);
     }
     m_window.display();

@@ -33,8 +33,9 @@ private:
 // Small drawing helpers shared by the renderers.
 namespace Draw {
 
-// UTF-8 text with its top-left corner at `pos`.
-void text(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::Vector2f pos, sf::Color color);
+// UTF-8 text with its top-left corner at `pos`. Texts drawn at the same y share a baseline.
+// Returns the width of the text.
+float text(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::Vector2f pos, sf::Color color);
 
 // UTF-8 text placed so that the point `anchor` of its bounds lands on `pos`. The anchor goes from
 // {0, 0} (top-left) to {1, 1} (bottom-right): {0.5, 0} centres the text under `pos`, {1, 0.5}

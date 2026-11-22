@@ -11,8 +11,8 @@ void drawBoard(const RenderContext& ctx, const UIState& state);
 // Right side panel: turn, settings, captures, AI stats, endgame warning, hovered cell info.
 void drawPanel(const RenderContext& ctx, const UIState& state);
 
-// Bottom bar: ring color legend on the left, keyboard shortcuts on the right.
-void drawBottomBar(const RenderContext& ctx);
+// Bottom bar: legend of the board marks (debug marks too while debug is on), then keyboard shortcuts.
+void drawBottomBar(const RenderContext& ctx, const UIState& state);
 
 // The open popup, if any: illegal move, endgame capture, game over, rules or move history.
 void drawPopup(const RenderContext& ctx, const UIState& state);

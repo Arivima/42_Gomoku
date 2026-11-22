@@ -27,6 +27,8 @@ struct Palette {
     // Debug candidates
     sf::Color candidateBadge;
     sf::Color candidateText;
+    sf::Color heatLow;   // heat map: lowest score (blue)
+    sf::Color heatHigh;  // heat map: highest score (red)
 
     // Surfaces
     sf::Color surface;           // panel, popup box, start screen
@@ -114,6 +116,8 @@ private:
         p.stoneWhiteOutline = sf::Color::Black;
         p.candidateBadge = sf::Color(255, 195, 0, 220);
         p.candidateText = sf::Color::Black;
+        p.heatLow = sf::Color(0, 20, 220, 75);
+        p.heatHigh = sf::Color(220, 20, 0, 75);
         p.textOnAccent = sf::Color::White;
         p.accent = sf::Color(50, 100, 200);
         return p;

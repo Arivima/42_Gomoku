@@ -56,6 +56,14 @@ void drawMoveNumbers(const RenderContext& ctx, const UIState& state) {
     }
 }
 
+// Linear blend from `a` (t = 0) to `b` (t = 1).
+sf::Color mix(sf::Color a, sf::Color b, float t) {
+    auto channel = [t](std::uint8_t from, std::uint8_t to) {
+        return static_cast<std::uint8_t>(from + (static_cast<float>(to) - from) * t);
+    };
+    return {channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), channel(a.a, b.a)};
+}
+
 // Debug: every scored move as a dot from blue (low score) to red (high score),
 // and the best candidates as numbered badges.
 void drawHeatMap(const RenderContext& ctx, const UIState& state) {
@@ -69,9 +77,7 @@ void drawHeatMap(const RenderContext& ctx, const UIState& state) {
     if (range > 0.f) {
         for (const MoveScore& s : state.heatMap) {
             const float t = static_cast<float>(s.score - lowest->score) / range;
-            const sf::Color heat(static_cast<std::uint8_t>(t * 220.f), 20, static_cast<std::uint8_t>((1.f - t) * 220.f),
-                                 75);
-            shapes.disc(boardToScreen(s.pos), HEAT_DOT_RADIUS, heat);
+            shapes.disc(boardToScreen(s.pos), HEAT_DOT_RADIUS, mix(ctx.palette.heatLow, ctx.palette.heatHigh, t));
         }
     }
     for (const MoveScore& candidate : state.topCandidates)

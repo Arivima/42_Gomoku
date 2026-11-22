@@ -49,11 +49,13 @@ void ShapeBatch::quad(sf::FloatRect area, sf::FloatRect textureArea, sf::Color c
 
 namespace Draw {
 
-void text(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::Vector2f pos, sf::Color color) {
-    if (utf8.empty()) return;
+float text(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::Vector2f pos, sf::Color color) {
+    if (utf8.empty()) return 0.f;
     sf::Text label = makeText(ctx, utf8, size, color);
     label.setPosition(pos);
     ctx.target.draw(label);
+    const sf::FloatRect bounds = label.getLocalBounds();
+    return bounds.position.x + bounds.size.x;
 }
 
 sf::Vector2f anchoredText(const RenderContext& ctx, const std::string& utf8, unsigned size, sf::Vector2f pos,
