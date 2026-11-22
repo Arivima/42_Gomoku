@@ -17,7 +17,7 @@ SFML_ROOT   := $(shell brew --prefix sfml)
 
 # flags
 CPPFLAGS    := -I$(INCDIR) -I$(SFML_ROOT)/include
-CXXFLAGS    := -std=c++17 -Wall -Wextra -Werror
+CXXFLAGS    := -std=c++17 -O2 -Wall -Wextra -Werror
 DEPFLAGS    := -MMD -MP
 LDFLAGS     := -L$(SFML_ROOT)/lib
 LDLIBS      := -lsfml-graphics -lsfml-window -lsfml-system
