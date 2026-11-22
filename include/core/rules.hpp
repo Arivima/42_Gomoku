@@ -5,7 +5,11 @@
 
 #include "core/board.hpp"
 
-enum class MoveFailReason { NONE, GAME_OVER, OUT_OF_BOUNDS, OCCUPIED, DOUBLE_THREE };
+enum class MoveFailReason { NONE, GAME_OVER, OUT_OF_BOUNDS, OCCUPIED, DOUBLE_THREE, PRO_CENTER, PRO_TOO_CLOSE };
+
+// Opening rules (subject bonus). PRO restricts where Black's first two stones go;
+// SWAP and SWAP2 let the second player choose their color after the first stones (see Game).
+enum class OpeningRule { STANDARD, PRO, SWAP, SWAP2 };
 
 using Line = std::vector<Position>;
 
@@ -21,6 +25,12 @@ std::vector<Position> applyMove(Board& board, Position pos, Player player);
 
 // Exact inverse of applyMove.
 void revertMove(Board& board, Position pos, Player player, const std::vector<Position>& captured);
+
+// Pro opening: Black's first stone (move 0) goes on the centre, Black's second stone (move 2)
+// at least PRO_MIN_DISTANCE intersections away from it. NONE for any other rule or move.
+inline constexpr Position BOARD_CENTER{Gomoku::BOARD_SIZE / 2, Gomoku::BOARD_SIZE / 2};
+inline constexpr int PRO_MIN_DISTANCE = 3;
+MoveFailReason checkOpening(OpeningRule rule, int moveIndex, Position pos);
 
 // Opponent stones captured if `player` plays at `pos`: each pair flanked as  player opp opp player.
 std::vector<Position> findCaptures(const Board& board, Position pos, Player player);

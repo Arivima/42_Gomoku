@@ -83,6 +83,20 @@ TEST(SessionTest, AiWaitsWhileItMayNotPlay) {
     EXPECT_NE(session.getAnalysis(), nullptr);  // the search is ready for when it may play
 }
 
+// The engine knows nothing about openings: the session only lets it play what the game accepts.
+TEST(SessionTest, AiFollowsTheProOpening) {
+    Session session;
+    session.start({GameMode::HUMAN_VS_AI, Player::WHITE, OpeningRule::PRO});
+
+    ASSERT_TRUE(waitForAiMove(session).has_value());
+    EXPECT_EQ(session.getGame().getMoveHistory().back().pos, Rules::BOARD_CENTER);
+
+    ASSERT_TRUE(session.playHuman(Rules::BOARD_CENTER.moved({1, 0}))->success());
+    ASSERT_TRUE(waitForAiMove(session)->success());
+    const Position second = session.getGame().getMoveHistory().back().pos;
+    EXPECT_GE(std::max(std::abs(second.x - 9), std::abs(second.y - 9)), Rules::PRO_MIN_DISTANCE);
+}
+
 TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
     Session session;
     session.start(humanVsAi(Player::BLACK));

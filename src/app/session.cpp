@@ -1,12 +1,14 @@
 #include "app/session.hpp"
 
+#include <algorithm>
+
 Session::~Session() {
     if (m_progress) m_progress->stop = true;
 }
 
 void Session::start(const GameConfig& config) {
     m_config = config;
-    m_game = Game{};
+    m_game = Game{Board{}, Player::BLACK, config.openingRule};
     m_aiStats = AiStatsAccumulator{};
     m_lastAiSearch.reset();
     onPositionChanged();
@@ -39,7 +41,9 @@ std::optional<MoveResult> Session::update(bool wantAnalysis, bool aiMayPlay) {
     if (!aiMayPlay || !isAiTurn() || !m_analysis) return std::nullopt;
 
     const SearchResult& search = m_analysis->result;
-    const std::optional<Position> move = bestMove(search.scores);
+    // Nothing the game accepts among the engine's candidates: play the legal move nearest the centre.
+    std::optional<Position> move = bestMove(search.scores);
+    if (!move) move = m_game.findLegalMoveNear(Rules::BOARD_CENTER);
     if (!move) return std::nullopt;
     m_aiStats.record(search.ms, search.depth);
     m_lastAiSearch = search;
@@ -80,7 +84,14 @@ void Session::onPositionChanged() {
 void Session::collectSearch() {
     if (!m_search.valid() || m_search.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     Search search = m_search.get();
-    if (search.positionVersion == m_positionVersion) m_analysis = std::move(search);
+    if (search.positionVersion != m_positionVersion) return;
+    // The engine only knows the board rules: the game has the last word (opening rules).
+    MoveScores& scores = search.result.scores;
+    const auto refused = [&](const MoveScore& move) {
+        return m_game.checkMoveValidity(move.pos) != MoveFailReason::NONE;
+    };
+    scores.erase(std::remove_if(scores.begin(), scores.end(), refused), scores.end());
+    m_analysis = std::move(search);
 }
 
 std::optional<Session::LiveSearch> Session::getLiveSearch() const {

@@ -73,6 +73,7 @@ struct UIState {
     std::optional<Position> hoverPos;  // empty cell under the mouse
     bool showGhost = false;            // a human is to play: preview their stone at hoverPos
     Player currentPlayer = Player::BLACK;
+    bool showProZone = false;  // Pro opening, Black's second stone: the square it must stay out of
     MoveScores heatMap;        // debug: score of every scored move
     MoveScores topCandidates;  // debug: best moves, ranked
 
@@ -88,6 +89,7 @@ struct UIState {
     std::optional<SearchInfo> suggestionSearch;  // HUMAN_VS_HUMAN, coach on, once the search is done
     std::optional<SearchInfo> debugSearch;       // debug on: the search behind the heat map
     std::optional<LiveSearchInfo> liveSearch;    // debug on: the search running on the current position
+    std::optional<std::string> openingHint;      // what the opening rule expects now
     std::optional<std::string> warning;
     std::optional<CellInfo> hoveredCell;
 

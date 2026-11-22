@@ -24,5 +24,6 @@ std::string failReason(MoveFailReason reason);                    // "Double-tro
 std::string turn(const Game& game, const GameConfig& config);  // "Tour 12  ·  IA (Blanc)", "Noir gagne !  ·  tour 37"
 std::string gameOver(const Game& game);                        // "Noir gagne par alignement !"
 std::string endgameWarning(Player aligner);                    // who aligned, what the opponent may still do
+std::string openingHint(const Game& game);                     // what the opening rule expects now, or ""
 
 }  // namespace Labels

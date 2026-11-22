@@ -18,7 +18,7 @@ constexpr float ITEM_GAP = 22.f;                // between two legend items or s
 constexpr float TEXT_RAISE = 0.7f * FONT_SIZE;  // from a row's centre to the top of its text
 
 // How a board mark looks in the legend.
-enum class Glyph { RING, CROSS, DISC, HEAT };
+enum class Glyph { RING, CROSS, DISC, HEAT, SQUARE };
 
 struct LegendItem {
     Glyph glyph;
@@ -40,6 +40,11 @@ float drawGlyph(const RenderContext& ctx, const LegendItem& item, sf::Vector2f c
             return 2.f * GLYPH_RADIUS;
         case Glyph::CROSS:
             Draw::centeredText(ctx, "×", CROSS_FONT_SIZE, center, item.color);
+            return 2.f * GLYPH_RADIUS;
+        case Glyph::SQUARE:
+            Draw::rect(ctx,
+                       {center - sf::Vector2f{GLYPH_RADIUS, GLYPH_RADIUS}, {2.f * GLYPH_RADIUS, 2.f * GLYPH_RADIUS}},
+                       sf::Color::Transparent, item.color, RING_THICKNESS);
             return 2.f * GLYPH_RADIUS;
         case Glyph::DISC:
             shapes.disc(center, GLYPH_RADIUS, item.color);
@@ -64,6 +69,7 @@ void drawLegend(const RenderContext& ctx, const UIState& state, float centerY) {
         {Glyph::RING, p.ringSuggestion, "suggestion"},    {Glyph::RING, p.ringThreat, "menace"},
         {Glyph::RING, p.ringForbidden, "double-trois"},
     };
+    if (state.showProZone) items.push_back({Glyph::SQUARE, p.ringForbidden, "zone interdite (Pro)"});
     if (state.debugEnabled) {
         items.push_back({Glyph::DISC, p.candidateBadge, "top 5 IA"});
         items.push_back({Glyph::HEAT, sf::Color::Transparent, "score IA faible / fort"});

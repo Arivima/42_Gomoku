@@ -35,14 +35,19 @@ struct MoveRecord {
 // A game in progress: the board, whose turn it is, the outcome, and the move history (undo/redo).
 class Game {
 public:
-    explicit Game(const Board& start = Board{}, Player toMove = Player::BLACK);
+    explicit Game(const Board& start = Board{}, Player toMove = Player::BLACK,
+                  OpeningRule rule = OpeningRule::STANDARD);
 
     MoveFailReason checkMoveValidity(Position pos) const;
+    // The legal move closest to `target`, nullopt if there is none.
+    std::optional<Position> findLegalMoveNear(Position target) const;
     MoveResult makeMove(Position pos);
     bool undoMove();
     bool redoMove();
 
     const Board& getBoard() const { return m_board; }
+    OpeningRule getOpeningRule() const { return m_rule; }
+    int getMoveCount() const { return static_cast<int>(m_history.size()); }
     Player getCurrentPlayer() const { return m_state.currentPlayer; }
     GameStatus getStatus() const { return m_state.status; }
     bool isGameOver() const { return m_state.status != GameStatus::PLAYING; }
@@ -62,6 +67,7 @@ private:
     };
 
     Board m_board;
+    OpeningRule m_rule;
     State m_state;
     std::vector<MoveRecord> m_history;
     std::vector<State> m_statesBefore;  // m_statesBefore[i] = state before m_history[i]

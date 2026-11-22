@@ -2,11 +2,30 @@
 
 #include <utility>
 
-Game::Game(const Board& start, Player toMove) : m_board(start) { m_state.currentPlayer = toMove; }
+Game::Game(const Board& start, Player toMove, OpeningRule rule) : m_board(start), m_rule(rule) {
+    m_state.currentPlayer = toMove;
+}
 
 MoveFailReason Game::checkMoveValidity(Position pos) const {
     if (isGameOver()) return MoveFailReason::GAME_OVER;
-    return Rules::checkMove(m_board, pos, m_state.currentPlayer);
+    if (const MoveFailReason reason = Rules::checkMove(m_board, pos, m_state.currentPlayer);
+        reason != MoveFailReason::NONE)
+        return reason;
+    return Rules::checkOpening(m_rule, getMoveCount(), pos);
+}
+
+std::optional<Position> Game::findLegalMoveNear(Position target) const {
+    std::optional<Position> nearest;
+    int nearestDistance = 0;
+    for (Position pos : ALL_POSITIONS) {
+        const int dx = pos.x - target.x, dy = pos.y - target.y;
+        const int distance = dx * dx + dy * dy;
+        if ((!nearest || distance < nearestDistance) && checkMoveValidity(pos) == MoveFailReason::NONE) {
+            nearest = pos;
+            nearestDistance = distance;
+        }
+    }
+    return nearest;
 }
 
 MoveResult Game::makeMove(Position pos) {

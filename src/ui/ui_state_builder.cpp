@@ -103,6 +103,7 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.showMoveNumbers = view.coachEnabled;
     state.overlays = buildOverlays(session, view.coachEnabled);
     state.currentPlayer = game.getCurrentPlayer();
+    state.showProZone = game.getOpeningRule() == OpeningRule::PRO && game.getMoveCount() == 2 && !game.isGameOver();
     if (view.hoverPos && board.getCell(*view.hoverPos) == Cell::EMPTY && !game.isGameOver())
         state.hoverPos = view.hoverPos;
     state.showGhost = !session.isAiTurn();
@@ -134,6 +135,7 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     } else if (const Session::SearchResult* analysis = session.getAnalysis(); view.coachEnabled && analysis) {
         state.suggestionSearch = UIState::SearchInfo{analysis->ms, analysis->depth, analysis->nodes};
     }
+    if (const std::string hint = Labels::openingHint(game); !hint.empty()) state.openingHint = hint;
     if (const auto& pending = game.getPendingWin()) state.warning = Labels::endgameWarning(pending->winner);
     if ((view.coachEnabled || view.debugEnabled) && state.hoverPos)
         state.hoveredCell = buildCellInfo(session, *state.hoverPos, debug);

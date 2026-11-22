@@ -121,6 +121,17 @@ void drawOverlays(const RenderContext& ctx, const UIState& state) {
     }
 }
 
+// Pro opening: the square around the centre where Black's second stone may not go.
+void drawProZone(const RenderContext& ctx, const UIState& state) {
+    if (!state.showProZone) return;
+    const int reach = Rules::PRO_MIN_DISTANCE - 1;
+    const sf::Vector2f half{Layout::CELL_SIZE / 2.f, Layout::CELL_SIZE / 2.f};
+    const sf::Vector2f topLeft = boardToScreen(Rules::BOARD_CENTER.moved({-1, -1}, reach)) - half;
+    const sf::Vector2f bottomRight = boardToScreen(Rules::BOARD_CENTER.moved({1, 1}, reach)) + half;
+    Draw::rect(ctx, {topLeft, bottomRight - topLeft}, sf::Color::Transparent, ctx.palette.ringForbidden,
+               RING_THICKNESS);
+}
+
 void drawHover(const RenderContext& ctx, const UIState& state) {
     if (!state.hoverPos || !state.showGhost) return;
     sf::Color ghost = state.currentPlayer == Player::BLACK ? ctx.palette.stoneBlack : ctx.palette.stoneWhite;
@@ -143,6 +154,7 @@ void drawBoard(const RenderContext& ctx, const UIState& state) {
     drawCoordinates(ctx);
     drawMoveNumbers(ctx, state);
     drawHeatMap(ctx, state);
+    drawProZone(ctx, state);
     drawOverlays(ctx, state);
     drawHover(ctx, state);
 }

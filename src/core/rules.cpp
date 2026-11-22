@@ -1,6 +1,7 @@
 #include "core/rules.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 namespace {
@@ -49,6 +50,14 @@ MoveFailReason checkMove(const Board& board, Position pos, Player player) {
     // A double-three is allowed when the same move captures (subject, "Free-threes").
     if (findCaptures(board, pos, player).empty() && isDoubleThree(board, pos, player))
         return MoveFailReason::DOUBLE_THREE;
+    return MoveFailReason::NONE;
+}
+
+MoveFailReason checkOpening(OpeningRule rule, int moveIndex, Position pos) {
+    if (rule != OpeningRule::PRO) return MoveFailReason::NONE;
+    if (moveIndex == 0 && pos != BOARD_CENTER) return MoveFailReason::PRO_CENTER;
+    const int distance = std::max(std::abs(pos.x - BOARD_CENTER.x), std::abs(pos.y - BOARD_CENTER.y));
+    if (moveIndex == 2 && distance < PRO_MIN_DISTANCE) return MoveFailReason::PRO_TOO_CLOSE;
     return MoveFailReason::NONE;
 }
 

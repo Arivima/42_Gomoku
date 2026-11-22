@@ -79,6 +79,10 @@ std::string failReason(MoveFailReason reason) {
             return "Double-trois interdit";
         case MoveFailReason::GAME_OVER:
             return "Partie terminée";
+        case MoveFailReason::PRO_CENTER:
+            return "Règle Pro : premier coup au centre";
+        case MoveFailReason::PRO_TOO_CLOSE:
+            return "Règle Pro : trop près du centre";
         case MoveFailReason::NONE:
             break;
     }
@@ -116,6 +120,15 @@ std::string endgameWarning(Player aligner) {
            " a un seul tour pour casser l'alignement par une capture, ou atteindre " +
            std::to_string(Gomoku::CAPTURE_WIN) + " captures, en jouant sur une case violette. Sinon, " + winner +
            " gagne.";
+}
+
+std::string openingHint(const Game& game) {
+    if (game.isGameOver() || game.getOpeningRule() != OpeningRule::PRO) return "";
+    if (game.getMoveCount() == 0) return "Noir pose sa première pierre au centre (" + coord(Rules::BOARD_CENTER) + ").";
+    if (game.getMoveCount() == 2)
+        return "Noir pose sa deuxième pierre à " + std::to_string(Rules::PRO_MIN_DISTANCE) +
+               " cases ou plus du centre : hors du carré rouge.";
+    return "";
 }
 
 }  // namespace Labels

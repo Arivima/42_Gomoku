@@ -149,19 +149,29 @@ float drawSuggestionTime(const RenderContext& ctx, const UIState& state, float y
     return 2 * ROW_H;
 }
 
-float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
-    const Palette& p = ctx.palette;
-    const std::vector<std::string> lines = Draw::wrap(*state.warning, WARNING_WRAP);
+// A framed note: a title, then the wrapped text.
+float drawNote(const RenderContext& ctx, float y, const std::string& title, const std::string& text,
+               sf::Color background, sf::Color accent) {
+    const std::vector<std::string> lines = Draw::wrap(text, WARNING_WRAP);
     const float height = WARNING_BODY_Y + lines.size() * WARNING_LINE_H + WARNING_PADDING;
-    Draw::rect(ctx, {{PANEL_X, y}, {PANEL_W, height}}, p.warningBackground, p.accentWarning, 2.f);
-    Draw::text(ctx, "! Capture de fin de partie", FONT_BODY, {PANEL_X + WARNING_PADDING, y + WARNING_PADDING},
-               p.warningText);
+    Draw::rect(ctx, {{PANEL_X, y}, {PANEL_W, height}}, background, accent, 2.f);
+    Draw::text(ctx, title, FONT_BODY, {PANEL_X + WARNING_PADDING, y + WARNING_PADDING}, accent);
     float lineY = y + WARNING_BODY_Y;
     for (const std::string& line : lines) {
-        Draw::text(ctx, line, FONT_SMALL, {PANEL_X + WARNING_PADDING, lineY}, p.text);
+        Draw::text(ctx, line, FONT_SMALL, {PANEL_X + WARNING_PADDING, lineY}, ctx.palette.text);
         lineY += WARNING_LINE_H;
     }
     return height;
+}
+
+float drawOpening(const RenderContext& ctx, const UIState& state, float y) {
+    return drawNote(ctx, y, "Ouverture " + Labels::openingRule(state.config.openingRule), *state.openingHint,
+                    ctx.palette.surface, ctx.palette.accent);
+}
+
+float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
+    return drawNote(ctx, y, "! Capture de fin de partie", *state.warning, ctx.palette.warningBackground,
+                    ctx.palette.warningText);
 }
 
 float drawCellInfo(const RenderContext& ctx, const UIState& state, float y) {
@@ -224,6 +234,7 @@ void drawPanel(const RenderContext& ctx, const UIState& state) {
     y += drawSection(ctx, state, y, drawCaptures);
     if (involvesAi(state.config.mode)) y += drawSection(ctx, state, y, drawAiStats);
     if (state.suggestionSearch) y += drawSection(ctx, state, y, drawSuggestionTime);
+    if (state.openingHint) y += drawSection(ctx, state, y, drawOpening);
     if (state.warning) y += drawSection(ctx, state, y, drawWarning);
     if (state.hoveredCell) y += drawSection(ctx, state, y, drawCellInfo);
     if (state.liveSearch) y += drawSection(ctx, state, y, drawLiveSearch);

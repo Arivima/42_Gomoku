@@ -62,11 +62,11 @@ Le sujet compte au plus 5 bonus.
 | Historique des coups | Heure, joueur, couleur, case et captures de chaque coup, défilable | Touche `H` |
 | Aides visuelles aux règles | Alignement gagnant, pierres capturées, capture de fin de partie, compteur de tours, légende complète | Toujours visibles |
 | IA non bloquante | La recherche tourne en arrière-plan : la fenêtre reste fluide pendant que l'IA réfléchit | Pendant le tour de l'IA |
+| Règle d'ouverture Pro | La première pierre noire se pose au centre, la deuxième à 3 cases ou plus du centre ; l'IA la respecte aussi | Écran de démarrage : « Pro » ; un encadré du panneau et un carré rouge sur le plateau guident les deux premiers coups noirs |
 | IA contre IA | Deux IA s'affrontent, un coup toutes les 0,4 s au plus vite ; `Espace` met en pause, gauche / droite avancent coup par coup. Pratique pour mesurer le temps moyen sur une partie entière | Écran de démarrage : « IA contre IA » |
 
 Autres extras : popup des règles (`I`), thème clair / sombre (`P`), choix de qui commence contre l'IA.
-Les règles d'ouverture (Standard, Pro, Swap, Swap2) se choisissent à l'écran de démarrage mais ne sont pas
-encore appliquées : ce n'est pas un bonus pour l'instant.
+Les règles d'ouverture Swap et Swap2 se choisissent à l'écran de démarrage mais ne sont pas encore appliquées.
 
 ---
 
@@ -99,6 +99,7 @@ Quand une popup est ouverte, n'importe quelle touche ou un clic la ferme (sauf h
 | Cercle vert | Coup suggéré : à 10 % ou moins du meilleur score de l'IA (5 au plus) | Coach |
 | Cercle orange | Menace (trois ou quatre ouverts adverses, paire capturable) | Coach |
 | Cercle rouge | Double-trois interdit pour le joueur courant | Coach |
+| Carré rouge | Zone où la deuxième pierre noire est interdite | Ouverture Pro, 3e coup |
 | Pastilles bleu → rouge | Score de chaque coup dans la recherche de l'IA | Debug |
 | Badges dorés 1 à 5 | Meilleurs coups de l'IA, classés | Debug |
 
