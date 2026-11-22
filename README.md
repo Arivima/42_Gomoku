@@ -1,93 +1,115 @@
 # Gomoku
 
-A graphical Gomoku implementation in C++17 with SFML, featuring full game rules enforcement, an AI engine, and a polished dark/light UI.
+Gomoku (variante Ninuki-renju : captures de paires) en C++17 avec une interface SFML, une IA Min-Max
+et des aides visuelles pour vérifier chaque règle pendant l'évaluation.
 
 ---
 
-## Features
-
-- **Full rule enforcement** — win by 5-in-a-row, pair captures, endgame capture rule, double-three prohibition
-- **Opening rules** — Standard, Pro, Swap, Swap2 (selectable at start screen)
-- **Game modes** — Human vs AI, Human vs Human (hotseat)
-- **AI engine** — heuristic evaluation with move ranking and coach mode (move suggestions)
-- **Undo / Redo** — full game state restoration at any depth
-- **Move history** — scrollable popup showing the complete move log
-- **Debug mode** — board overlays showing threats, forbidden cells, and AI suggestions
-- **Dark / light theme** — toggle at runtime
-- **AI stats** — per-move and aggregate timing displayed in the sidebar
-
----
-
-## Quickstart
-
-### Prerequisites
-
-- macOS with [Homebrew](https://brew.sh)
-- SFML 3.x
-- g++ with C++17 support
-- Google Test (for tests only)
+## Démarrage rapide
 
 ```bash
-brew install sfml
-brew install googletest   # optional, for tests
-brew install clang-format
+brew install sfml            # obligatoire
+brew install googletest      # uniquement pour make test
+make                         # construit ./Gomoku
+./Gomoku
 ```
 
-### Build & run
+Prérequis : macOS avec [Homebrew](https://brew.sh), SFML 3, un compilateur C++17 (`g++` / clang).
 
-```bash
-git clone <repo-url>
-cd 42_Gomoku
-make run
-```
+## Commandes
 
-Other Makefile targets:
+| Commande | Effet |
+|----------|-------|
+| `make` / `make all` / `make Gomoku` | Compile l'exécutable `./Gomoku` (sans relink : un second `make` ne fait rien) |
+| `make run` | Compile puis lance le jeu |
+| `make test` | Compile et lance les tests Google Test (`bin/GomokuTests`) |
+| `make clean` | Supprime les objets (`obj/`) |
+| `make fclean` | Supprime les objets, les tests et `./Gomoku` |
+| `make re` | `fclean` puis `all` |
 
-| Target | Description |
-|--------|-------------|
-| `make` / `make all` | Build the executable to `bin/Gomoku` |
-| `make run` | Build and launch |
-| `make test` | Build and run the Google Test suite |
-| `make clean` | Remove compiled objects |
-| `make fclean` | Remove objects and binary |
-| `make re` | Full rebuild |
+Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.*`
 
 ---
 
-## Controls
+## Évaluation
 
-| Key | Action |
-|-----|--------|
-| Click | Place stone |
-| `R` | Restart game (returns to start screen) |
-| `Z` | Undo last move |
-| `A` | Redo |
-| `C` | Toggle coach mode (show AI suggestions) |
-| `D` | Toggle debug overlay (threats, forbidden cells) |
-| `P` | Toggle dark/light theme |
-| `I` | Show rules popup |
-| `H` | Show move history |
-| `Q` / `Esc` | Quit |
+### Partie obligatoire
+
+| Exigence du sujet | Statut | Comment le vérifier |
+|-------------------|:------:|---------------------|
+| Exécutable `Gomoku`, Makefile avec `$(NAME)`, `all`, `clean`, `fclean`, `re`, sans relink | ✅ | `make` deux fois : la seconde fois, rien n'est recompilé |
+| Plateau 19×19 et interface graphique jouable | ✅ | Écran de démarrage, puis clic sur une intersection |
+| Partie contre l'IA | ✅ | Écran de démarrage : « Humain contre IA », choix de qui commence |
+| IA Min-Max, profondeur ≥ 10 | 🚧 | Moteur minimax en cours d'intégration (branche `mainhi`) ; le moteur actuel est provisoire (1 coup d'avance). La profondeur s'affiche dans le panneau |
+| Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Temps de réflexion de l'IA » : dernier, min, max, moyenne ; la moyenne passe en rouge au-delà de 500 ms |
+| Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, cercles verts = coups suggérés, temps de calcul affiché |
+| Victoire par alignement de 5 pierres ou plus | ✅ | En fin de partie, l'alignement gagnant est entouré en bleu |
+| Captures de paires (et seulement de paires) | ✅ | Une croix rouge marque les pierres capturées ; l'historique (`H`) liste les cases prises |
+| Victoire à 10 pierres capturées | ✅ | Panneau « Captures » : `n / 10` pour chaque joueur |
+| Capture de fin de partie (casser un alignement, ou gagner si 4 paires déjà perdues) | ✅ | L'alignement menacé et les coups qui le cassent sont entourés en violet, un encadré explique qui doit jouer quoi |
+| Double-trois interdit (sauf s'il capture) | ✅ | Coup refusé avec la popup « Double-trois interdit » ; avec le coach, ces cases sont entourées en rouge |
+| Le programme ne plante pas | ✅ | 100 tests unitaires (`make test`) sur les règles, l'IA et le déroulé de partie |
+| Processus de debug du raisonnement de l'IA (recommandé) | ✅ | Touche `D` : heat map des scores, top 5 classé, temps, profondeur et nombre de coups évalués |
+
+### Bonus
+
+Le sujet compte au plus 5 bonus.
+
+| Bonus | Ce qu'il apporte | Comment le voir |
+|-------|------------------|-----------------|
+| Coach contre l'IA | Suggestions, menaces, cases interdites, numéros de coups, légalité de la case survolée | Touche `C` |
+| Annuler / rétablir | Retour exact à n'importe quel coup ; contre l'IA, revient directement au tour de l'humain | Flèches gauche / droite |
+| Historique des coups | Heure, joueur, couleur, case et captures de chaque coup, défilable | Touche `H` |
+| Aides visuelles aux règles | Alignement gagnant, pierres capturées, capture de fin de partie, compteur de tours, légende complète | Toujours visibles |
+| IA non bloquante | La recherche tourne en arrière-plan : la fenêtre reste fluide pendant que l'IA réfléchit | Pendant le tour de l'IA |
+
+Autres extras : popup des règles (`I`), thème clair / sombre (`P`), choix de qui commence contre l'IA.
+Les règles d'ouverture (Standard, Pro, Swap, Swap2) se choisissent à l'écran de démarrage mais ne sont pas
+encore appliquées : ce n'est pas un bonus pour l'instant.
 
 ---
 
-## Project structure
+## Raccourcis clavier
+
+| Touche | Action |
+|--------|--------|
+| Clic gauche | Poser une pierre |
+| `R` | Recommencer (retour à l'écran de démarrage) |
+| `Échap` | Quitter |
+| Flèche gauche | Annuler le dernier coup (contre l'IA : jusqu'au tour de l'humain) |
+| Flèche droite | Rétablir |
+| `C` | Coach : suggestions, menaces, cases interdites, numéros de coups |
+| `D` | Debug : raisonnement de l'IA (heat map, top 5, statistiques de recherche) |
+| `I` | Règles de la partie |
+| `H` | Historique des coups (flèches haut / bas ou molette pour défiler) |
+| `P` | Thème clair / sombre |
+
+Quand une popup est ouverte, n'importe quelle touche ou un clic la ferme (sauf haut / bas, qui font défiler l'historique).
+
+## Légende du plateau
+
+| Marque | Signification | Visible |
+|--------|---------------|---------|
+| Cercle jaune | Dernier coup joué | Toujours |
+| Cercle bleu | Alignement gagnant | Fin de partie |
+| Croix rouge | Pierre capturée au dernier coup | Après une capture |
+| Cercle violet | Alignement qui peut encore être cassé, et cases qui le cassent | Capture de fin de partie |
+| Cercle vert | Coup suggéré | Coach |
+| Cercle orange | Menace (trois ou quatre ouverts adverses, paire capturable) | Coach |
+| Cercle rouge | Double-trois interdit pour le joueur courant | Coach |
+| Pastilles bleu → rouge | Score de chaque coup dans la recherche de l'IA | Debug |
+| Badges dorés 1 à 5 | Meilleurs coups de l'IA, classés | Debug |
+
+---
+
+## Architecture
 
 ```
-42_Gomoku/
-├── src/
-│   ├── main.cpp
-│   ├── app.cpp
-│   ├── core/           # Game logic: board, rules, AI
-│   └── rendering/      # SFML renderers
-├── include/
-│   ├── app.hpp
-│   ├── core/
-│   └── rendering/
-├── tests/              # Google Test suite
-├── assets/fonts/       # Roboto font
-├── docs/               # Architecture, review, roadmap, glossary
-└── Makefile
+include/ et src/
+├── core/        Règles, sans SFML : Board (grille + captures), Rules (fonctions pures), Game (tour, statut, undo/redo)
+├── ai/          AiEngine::scoreMoves() → liste {position, score} ; bestMove(), selectSuggestions()
+├── app/         Session (déroulé de partie, recherche IA en arrière-plan), GomokuApp (fenêtre, boucle, entrées)
+├── ui/          UIState (instantané d'une frame), libellés, palette
+└── rendering/   Rendu SFML : plateau, panneau, barre du bas, popups, écran de démarrage
+tests/           Tests Google Test
 ```
-
-See [docs/archi.md](docs/archi.md) for a full architecture overview and [docs/review.md](docs/review.md) for the technical review and roadmap.
