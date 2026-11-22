@@ -38,6 +38,9 @@ public:
     // Scores of every legal move in the current position; nullptr until its search is done.
     const MoveScores* getAnalysis() const { return m_analysis ? &m_analysis->scores : nullptr; }
 
+    // The scores the AI saw before its last move (debug view). Empty before its first move.
+    const MoveScores& getLastAiSearch() const { return m_lastAiSearch; }
+
 private:
     struct Search {
         int positionVersion;
@@ -52,6 +55,7 @@ private:
     int m_positionVersion = 0;         // bumped whenever the position changes
     std::future<Search> m_search;      // running search, if any
     std::optional<Search> m_analysis;  // finished search of the current position
+    MoveScores m_lastAiSearch;
 
     MoveResult play(Position pos);
     void onPositionChanged();

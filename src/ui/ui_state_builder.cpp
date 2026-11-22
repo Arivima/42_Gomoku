@@ -42,6 +42,13 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
     return overlays;
 }
 
+// Debug view: against the AI, what the AI saw before its last move (no extra search);
+// between humans, the analysis of the current position.
+const MoveScores* debugScores(const Session& session) {
+    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) return &session.getLastAiSearch();
+    return session.getAnalysis();
+}
+
 UIState::CellInfo buildCellInfo(const Session& session, Position pos) {
     const MoveFailReason reason = session.getGame().checkMoveValidity(pos);
     const bool legal = (reason == MoveFailReason::NONE);
@@ -82,9 +89,9 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.currentPlayer = game.getCurrentPlayer();
     if (view.hoverPos && board.getCell(*view.hoverPos) == Cell::EMPTY && !game.isGameOver())
         state.hoverPos = view.hoverPos;
-    if (const MoveScores* analysis = session.getAnalysis(); view.debugEnabled && analysis) {
-        state.heatMap = *analysis;
-        state.topCandidates = topMoves(*analysis, DEBUG_CANDIDATES);
+    if (const MoveScores* scores = debugScores(session); view.debugEnabled && scores) {
+        state.heatMap = *scores;
+        state.topCandidates = topMoves(*scores, DEBUG_CANDIDATES);
     }
 
     // Side panel

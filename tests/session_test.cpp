@@ -108,3 +108,20 @@ TEST(SessionTest, StaleSearchIsDropped) {
     ASSERT_NE(analysis, nullptr);
     EXPECT_EQ(analysis->size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));
 }
+
+TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
+    Session session;
+    session.start(humanVsAi(Player::BLACK));
+    session.playHuman({9, 9});
+    EXPECT_TRUE(session.getLastAiSearch().empty());
+
+    waitForAiMove(session);
+
+    const MoveScores& search = session.getLastAiSearch();
+    ASSERT_FALSE(search.empty());
+    EXPECT_EQ(search.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));  // the position before its move
+    EXPECT_EQ(session.getGame().getMoveHistory().back().pos, *bestMove(search));
+
+    session.undo();
+    EXPECT_TRUE(session.getLastAiSearch().empty());
+}

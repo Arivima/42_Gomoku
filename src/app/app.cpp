@@ -174,7 +174,9 @@ void GomokuApp::scrollHistory(int delta) {
 
 void GomokuApp::update() {
     if (m_onStartScreen || m_view.popup != Popup::NONE) return;
-    const bool wantAnalysis = m_view.coachEnabled || m_view.debugEnabled;
+    // Against the AI, the debug view reuses the AI's own search: only the coach needs another one.
+    const bool humanVsAi = m_session.getConfig().mode == GameMode::HUMAN_VS_AI;
+    const bool wantAnalysis = m_view.coachEnabled || (m_view.debugEnabled && !humanVsAi);
     if (const auto result = m_session.update(wantAnalysis)) showOutcome(*result);
 }
 

@@ -6,6 +6,7 @@ void Session::start(const GameConfig& config) {
     m_config = config;
     m_game = Game{};
     m_aiStats = AiStatsAccumulator{};
+    m_lastAiSearch.clear();
     onPositionChanged();
 }
 
@@ -18,6 +19,7 @@ void Session::undo() {
     while (m_game.undoMove()) {
         if (!isHumanVsAi() || m_game.getCurrentPlayer() == m_config.humanColor) break;
     }
+    m_lastAiSearch.clear();
     onPositionChanged();
 }
 
@@ -25,6 +27,7 @@ void Session::redo() {
     while (m_game.redoMove()) {
         if (!isHumanVsAi() || m_game.isGameOver() || m_game.getCurrentPlayer() == m_config.humanColor) break;
     }
+    m_lastAiSearch.clear();
     onPositionChanged();
 }
 
@@ -37,6 +40,7 @@ std::optional<MoveResult> Session::update(bool wantAnalysis) {
     const std::optional<Position> move = bestMove(m_analysis->scores);
     if (!move) return std::nullopt;
     m_aiStats.record(m_analysis->ms, m_ai.searchDepth());
+    m_lastAiSearch = m_analysis->scores;
     return play(*move);
 }
 
