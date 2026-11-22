@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <random>
 
+#include "core/rules.hpp"
+
 namespace {
 
 // True when `color` playing `index` flanks a pair along `step`:  index, opponent, opponent, color.
@@ -13,13 +15,13 @@ bool flanksPair(const Cells& cells, int index, int step, int color) {
     return cells[index + step] == opponent && cells[index + 2 * step] == opponent && cells[index + 3 * step] == color;
 }
 
-struct Line {
+struct GridLine {
     int start, step, length;
 };
 
 // Every line of the grid, and for each cell the 4 lines it belongs to (one per direction).
 struct LineTables {
-    std::array<Line, 112> lines{};
+    std::array<GridLine, 112> lines{};
     std::array<std::array<int, 4>, SearchBoard::CELL_COUNT> linesOf{};
 
     LineTables() {
@@ -29,7 +31,7 @@ struct LineTables {
             const int step = SearchBoard::LINE_STEPS[direction];
             for (int start = 0; start < SearchBoard::CELL_COUNT; ++start) {
                 if (!onGrid(start) || onGrid(start - step)) continue;  // not the first cell of a line
-                Line line{start, step, 0};
+                GridLine line{start, step, 0};
                 for (int index = start; onGrid(index); index += step, ++line.length) linesOf[index][direction] = count;
                 lines[count++] = line;
             }
@@ -100,6 +102,11 @@ int SearchBoard::countCapturedPairs(int index, int color) const {
     return pairs;
 }
 
+bool SearchBoard::isDoubleThree(int index, int color) const {
+    const auto cellAt = [&](Position pos) { return static_cast<Cell>(m_cells[indexOf(pos)]); };
+    return Rules::isDoubleThree(cellAt, positionOf(index), static_cast<Player>(color));
+}
+
 SearchBoard::Move SearchBoard::place(int index, int color) {
     Move move{index, color};
     put(index, color);
@@ -159,7 +166,7 @@ void SearchBoard::refreshLines(int index) {
 
 // Slides a window of 5 cells along the line, counting the stones of each color inside it.
 SearchBoard::LineValue SearchBoard::scanLine(int line) const {
-    const Line& l = tables().lines[line];
+    const GridLine& l = tables().lines[line];
     LineValue value;
     std::array<int, 3> inside{};  // stones in the window, by cell value (EMPTY counted too)
     for (int i = 0; i < l.length; ++i) {

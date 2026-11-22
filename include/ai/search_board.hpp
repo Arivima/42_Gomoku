@@ -58,6 +58,9 @@ public:
         return m_cells[index] == EMPTY && (adjacentOnly ? m_adjacent : m_near)[index] > 0;
     }
 
+    // The rule of the game, read on this board: playing `index` makes two free-threes at once.
+    bool isDoubleThree(int index, int color) const;
+
     // Pairs `color` would capture by playing `index`.
     int countCapturedPairs(int index, int color) const;
 

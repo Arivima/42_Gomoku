@@ -3,7 +3,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <random>
 
+#include "core/rules.hpp"
 #include "test_helpers.hpp"
 
 // Which moves the search looks at: forced answers first, then the best-rated ones.
@@ -107,4 +109,34 @@ TEST(MoveGeneratorTest, AdjacentOnlyLooksAtFewerCells) {
 
     EXPECT_EQ(wide.count, 24);
     EXPECT_EQ(narrow.count, 8);
+}
+
+TEST(MoveGeneratorTest, LeavesOutADoubleThree) {
+    const SearchBoard board = boardWith({{7, 9}, {8, 9}, {9, 7}, {9, 8}}, {});  // (9,9): double-three for Black
+
+    EXPECT_FALSE(contains(generate(board, B), at(9, 9)));
+    EXPECT_TRUE(contains(generate(board, W), at(9, 9)));  // not for White
+}
+
+// On random positions, every generated move is one the rules of the game accept,
+// and the AI's board agrees with the game on what a double-three is.
+TEST(MoveGeneratorTest, OnlyGeneratesLegalMoves) {
+    std::mt19937 random(7);
+    for (int game = 0; game < 200; ++game) {
+        Board board;
+        for (int i = 0; i < 30; ++i) {
+            const Position pos{static_cast<int>(random() % 9) + 5, static_cast<int>(random() % 9) + 5};
+            board.setCell(pos, random() % 3 == 0 ? Cell::WHITE : Cell::BLACK);
+        }
+        const SearchBoard search(board);
+        for (Player player : {Player::BLACK, Player::WHITE}) {
+            const int color = SearchBoard::colorOf(player);
+            for (const RatedMove& move : generate(search, color))
+                ASSERT_EQ(Rules::checkMove(board, SearchBoard::positionOf(move.index), player), MoveFailReason::NONE);
+            for (Position pos : ALL_POSITIONS)
+                if (board.getCell(pos) == Cell::EMPTY)
+                    ASSERT_EQ(search.isDoubleThree(SearchBoard::indexOf(pos), color),
+                              Rules::isDoubleThree(board, pos, player));
+        }
+    }
 }

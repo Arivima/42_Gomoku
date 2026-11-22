@@ -15,7 +15,8 @@
 //   - if the opponent is one stone from a five, only blocking it or capturing can help;
 //   - if the opponent is one move from an open four, the answers are blocking it, making a
 //     four of one's own, or capturing.
-// Otherwise the best `width` moves are kept.
+// Otherwise the best `width` moves are kept. Forbidden double-threes are never in the list: the
+// search follows the rules of the game at every depth.
 struct RatedMove {
     int index;
     int score;
@@ -38,6 +39,7 @@ struct MoveRating {
     bool blocksFour = false;      // the opponent would get one stone from a five here
     bool blocksOpenFour = false;  // ... with two ways to complete it
     bool captures = false;
+    bool mayBeDoubleThree = false;  // builds a three in two directions without capturing: to check
 };
 
 MoveRating rateMove(const SearchBoard& board, int index, int color);

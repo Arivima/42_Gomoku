@@ -7,8 +7,13 @@
 namespace {
 
 constexpr int OPEN_FOUR_LENGTH = 4;
+constexpr Cell OFF_BOARD = static_cast<Cell>(3);  // neither empty nor a stone
+
+using Rules::CellReader;
 
 bool isEmptyCell(const Board& board, Position pos) { return pos.isValid() && board.getCell(pos) == Cell::EMPTY; }
+
+Cell cellOrWall(const CellReader& cellAt, Position pos) { return pos.isValid() ? cellAt(pos) : OFF_BOARD; }
 
 // The run of `own` stones containing `pos` along `d`, given as [-back, +forward] step counts.
 // `cellAt` lets callers read the board with extra virtual stones.
@@ -23,19 +28,21 @@ std::pair<int, int> runBounds(Position pos, Direction d, Cell own, CellAt cellAt
 
 // With virtual stones at `pos` and `pos + k*d`: do they sit in a run of exactly four
 // with an empty cell at both ends?
-bool makesOpenFour(const Board& board, Position pos, Direction d, int k, Cell own) {
+bool makesOpenFour(const CellReader& cellAt, Position pos, Direction d, int k, Cell own) {
     const Position extra = pos.moved(d, k);
-    auto cellAt = [&](Position p) { return (p == pos || p == extra) ? own : board.getCell(p); };
-    const auto [back, forward] = runBounds(pos, d, own, cellAt);
+    auto withStones = [&](Position p) { return (p == pos || p == extra) ? own : cellOrWall(cellAt, p); };
+    const auto [back, forward] = runBounds(pos, d, own, withStones);
     if (back + 1 + forward != OPEN_FOUR_LENGTH) return false;
     if (k < -back || k > forward) return false;
-    return isEmptyCell(board, pos.moved(d, -back - 1)) && isEmptyCell(board, pos.moved(d, forward + 1));
+    return cellOrWall(cellAt, pos.moved(d, -back - 1)) == Cell::EMPTY &&
+           cellOrWall(cellAt, pos.moved(d, forward + 1)) == Cell::EMPTY;
 }
 
 // Does playing `pos` give a free-three along `d`?
-bool formsFreeThree(const Board& board, Position pos, Direction d, Cell own) {
+bool formsFreeThree(const CellReader& cellAt, Position pos, Direction d, Cell own) {
     for (int k = -OPEN_FOUR_LENGTH; k <= OPEN_FOUR_LENGTH; ++k) {
-        if (k != 0 && isEmptyCell(board, pos.moved(d, k)) && makesOpenFour(board, pos, d, k, own)) return true;
+        if (k != 0 && cellOrWall(cellAt, pos.moved(d, k)) == Cell::EMPTY && makesOpenFour(cellAt, pos, d, k, own))
+            return true;
     }
     return false;
 }
@@ -93,11 +100,15 @@ std::vector<Position> findCaptures(const Board& board, Position pos, Player play
     return captured;
 }
 
-bool isDoubleThree(const Board& board, Position pos, Player player) {
+bool isDoubleThree(const CellReader& cellAt, Position pos, Player player) {
     const Cell own = playerToCell(player);
     const auto freeThrees = std::count_if(DIRECTIONS.begin(), DIRECTIONS.end(),
-                                          [&](Direction d) { return formsFreeThree(board, pos, d, own); });
+                                          [&](Direction d) { return formsFreeThree(cellAt, pos, d, own); });
     return freeThrees >= 2;
+}
+
+bool isDoubleThree(const Board& board, Position pos, Player player) {
+    return isDoubleThree([&](Position p) { return board.getCell(p); }, pos, player);
 }
 
 std::optional<Line> findFiveThrough(const Board& board, Position pos, Player player) {

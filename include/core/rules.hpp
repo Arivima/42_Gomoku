@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -47,6 +48,9 @@ std::vector<Position> findCaptures(const Board& board, Position pos, Player play
 // True if playing at `pos` creates two or more free-threes at once.
 // A free-three is three stones that one more stone turns into an open four (.XXXX.).
 bool isDoubleThree(const Board& board, Position pos, Player player);
+// The same rule on any board representation (the AI has its own): `cellAt` reads an on-board cell.
+using CellReader = std::function<Cell(Position)>;
+bool isDoubleThree(const CellReader& cellAt, Position pos, Player player);
 
 // The line of 5+ stones of `player` passing through `pos`, if any.
 std::optional<Line> findFiveThrough(const Board& board, Position pos, Player player);

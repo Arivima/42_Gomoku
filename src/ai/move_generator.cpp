@@ -35,6 +35,7 @@ struct Shape {
 MoveRating rateMove(const SearchBoard& board, int index, int color) {
     const int opponent = SearchBoard::opponentOf(color);
     MoveRating rating;
+    int threes = 0;  // directions where the move lines up three stones or more
 
     for (int step : SearchBoard::LINE_STEPS) {
         // The cells of the line around `index`, as far as the walls allow.
@@ -63,6 +64,7 @@ MoveRating rateMove(const SearchBoard& board, int index, int color) {
         else if (mine.stones >= 0)
             rating.score += (mine.windows > 1 ? ATTACK_OPEN : ATTACK)[mine.stones];
         rating.makesFour |= (mine.stones == 3);
+        threes += (mine.stones >= 2);
 
         if (theirs.stones == 4)
             rating.blocksFive = true;
@@ -74,6 +76,7 @@ MoveRating rateMove(const SearchBoard& board, int index, int color) {
 
     const int pairs = board.countCapturedPairs(index, color);
     rating.captures = pairs > 0;
+    rating.mayBeDoubleThree = threes >= 2 && !rating.captures;
     rating.wins |= board.captures(color) + 2 * pairs >= Gomoku::CAPTURE_WIN;
     rating.score += pairs * SCORE_CAPTURE + rating.wins * SCORE_WIN + rating.blocksFive * SCORE_BLOCK_FIVE;
     return rating;
@@ -88,6 +91,7 @@ void generateMoves(const SearchBoard& board, int color, int width, bool adjacent
         if (!board.isCandidate(index, adjacentOnly)) continue;
         const MoveRating rating = rateMove(board, index, color);
         if (capturesOnly && !rating.captures) continue;
+        if (rating.mayBeDoubleThree && board.isDoubleThree(index, color)) continue;  // forbidden
         anyWin |= rating.wins;
         anyBlockFive |= rating.blocksFive;
         anyBlockOpenFour |= rating.blocksOpenFour;
