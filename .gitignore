@@ -3,5 +3,6 @@ bin/
 obj/
 tests/bin/
 tests/obj/
+.env
 
 /Gomoku
