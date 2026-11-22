@@ -20,6 +20,8 @@ struct Palette {
     sf::Color ringForbidden;   // red    — double-three
     sf::Color ringThreat;      // orange — threats
     sf::Color ringSuggestion;  // green  — coach suggestions
+    sf::Color ringWinLine;     // blue   — winning alignment
+    sf::Color captureMark;     // red ×  — stones captured by the last move
 
     // Debug candidates
     sf::Color candidateBadge;
@@ -56,6 +58,8 @@ struct Palette {
         p.ringForbidden = sf::Color(220, 50, 50);
         p.ringThreat = sf::Color(255, 140, 0);
         p.ringSuggestion = sf::Color(50, 200, 50);
+        p.ringWinLine = sf::Color(30, 144, 255);
+        p.captureMark = sf::Color(200, 20, 20);
         p.surface = sf::Color(40, 45, 55);
         p.surfaceSecondary = sf::Color(25, 28, 35);
         p.border = sf::Color(70, 75, 85);
@@ -80,6 +84,8 @@ struct Palette {
         p.ringForbidden = sf::Color(210, 40, 40);
         p.ringThreat = sf::Color(215, 105, 0);
         p.ringSuggestion = sf::Color(30, 160, 50);
+        p.ringWinLine = sf::Color(0, 110, 230);
+        p.captureMark = sf::Color(190, 0, 0);
         p.surface = sf::Color(245, 245, 250);
         p.surfaceSecondary = sf::Color(228, 228, 236);
         p.border = sf::Color(200, 200, 210);

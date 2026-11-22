@@ -23,13 +23,20 @@ std::vector<UIState::Stone> buildStones(const Game& game) {
     return stones;
 }
 
-// Last move, plus the coach rings: threats, forbidden cells and suggested moves.
+// Always: the last move, the stones it captured and the winning line. With the coach: threats,
+// forbidden cells and suggested moves.
 std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEnabled) {
     using Kind = UIState::OverlayKind;
     const Game& game = session.getGame();
     std::vector<UIState::Overlay> overlays;
 
-    if (!game.getMoveHistory().empty()) overlays.push_back({game.getMoveHistory().back().pos, Kind::LAST_MOVE});
+    if (!game.getMoveHistory().empty()) {
+        const MoveRecord& last = game.getMoveHistory().back();
+        overlays.push_back({last.pos, Kind::LAST_MOVE});
+        for (Position pos : last.captured) overlays.push_back({pos, Kind::CAPTURED});
+    }
+    if (const auto& win = game.getWinInfo(); win && !win->byCaptureWin)
+        for (Position pos : win->stones) overlays.push_back({pos, Kind::WIN_LINE});
     if (!coachEnabled || game.isGameOver()) return overlays;
 
     for (Position pos : session.getCoachHints().threats) overlays.push_back({pos, Kind::THREAT});

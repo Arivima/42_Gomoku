@@ -17,6 +17,7 @@ constexpr int STAR_POINTS[] = {3, 9, 15};  // 4th, 10th and 16th lines
 constexpr float LABEL_OFFSET = 18.f;
 constexpr unsigned LABEL_FONT_SIZE = 14u;
 constexpr unsigned SMALL_FONT_SIZE = 10u;  // move numbers, candidate ranks
+constexpr unsigned CAPTURE_MARK_FONT_SIZE = 26u;
 constexpr std::uint8_t GHOST_ALPHA = 100;
 constexpr float RING_RADIUS = STONE_RADIUS + 1.f;
 constexpr float RING_THICKNESS = 3.f;
@@ -92,14 +93,24 @@ sf::Color overlayColor(const Palette& p, UIState::OverlayKind kind) {
             return p.ringThreat;
         case UIState::OverlayKind::SUGGESTION:
             return p.ringSuggestion;
+        case UIState::OverlayKind::WIN_LINE:
+            return p.ringWinLine;
+        case UIState::OverlayKind::CAPTURED:
+            return p.captureMark;
     }
     return p.ringLastMove;
 }
 
+// Rings around stones or cells; a cross where the last move captured a stone.
 void drawOverlays(const RenderContext& ctx, const UIState& state) {
-    for (const UIState::Overlay& overlay : state.overlays)
-        Draw::ring(ctx, boardToScreen(overlay.pos), RING_RADIUS, overlayColor(ctx.palette, overlay.kind),
-                   RING_THICKNESS);
+    for (const UIState::Overlay& overlay : state.overlays) {
+        const sf::Vector2f center = boardToScreen(overlay.pos);
+        const sf::Color color = overlayColor(ctx.palette, overlay.kind);
+        if (overlay.kind == UIState::OverlayKind::CAPTURED)
+            Draw::centeredText(ctx, "×", CAPTURE_MARK_FONT_SIZE, center, color);
+        else
+            Draw::ring(ctx, center, RING_RADIUS, color, RING_THICKNESS);
+    }
 }
 
 void drawHover(const RenderContext& ctx, const UIState& state) {
