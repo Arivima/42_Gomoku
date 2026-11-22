@@ -1,7 +1,7 @@
 #include "app/app.hpp"
 
 #include <algorithm>
-#include <iostream>
+#include <stdexcept>
 
 #include "rendering/layout.hpp"
 #include "rendering/renderers.hpp"
@@ -22,7 +22,10 @@ GomokuApp::GomokuApp()
     : m_window(sf::VideoMode({static_cast<unsigned>(Layout::WINDOW_W), static_cast<unsigned>(Layout::WINDOW_H)}),
                WINDOW_TITLE) {
     m_window.setFramerateLimit(FRAMERATE);
-    if (!m_font.openFromFile(FONT_PATH)) std::cerr << "Warning: could not load font " << FONT_PATH << "\n";
+    // Without its font the interface would be blank: better to stop and say how to fix it.
+    if (!m_font.openFromFile(FONT_PATH))
+        throw std::runtime_error(std::string("police introuvable (") + FONT_PATH +
+                                 "). Lancez ./Gomoku depuis la racine du projet.");
 }
 
 void GomokuApp::run() {
