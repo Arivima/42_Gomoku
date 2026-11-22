@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ai/ai_engine.hpp"
+#include "ai/move_generator.hpp"
 #include "ai/search_board.hpp"
 
 // Minimax search of one position, in its negamax form: a position is always scored for the player
@@ -16,7 +17,11 @@ public:
 
     Search(const Board& board, Player toMove, SearchProgress& progress);
 
-    // Every legal move near the stones with its score `depth` moves ahead, best first.
+    // Moves looked at in each position: more near the root, where a mistake costs the most.
+    static constexpr int ROOT_WIDTH = 16;
+    static constexpr int widthAt(int ply) { return ply <= 2 ? 10 : 6; }
+
+    // The best legal moves with their score `depth` moves ahead, best first.
     MoveScores scoreMoves(int depth);
 
 private:
@@ -25,5 +30,6 @@ private:
     SearchBoard m_board;
     SearchProgress& m_progress;
 
+    MoveList rootMoves() const;
     int negamax(int depth, int ply, int alpha, int beta, int color);
 };

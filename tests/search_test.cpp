@@ -39,9 +39,9 @@ TEST(SearchTest, BlocksAFour) {
 
     const MoveScores scores = search(board, Player::BLACK, 2);
 
+    ASSERT_EQ(scores.size(), 1u);  // anything else loses: not even searched
     EXPECT_EQ(scores.front().pos, (Position{9, 9}));
     EXPECT_GT(scores.front().score, -Search::WIN / 2);
-    EXPECT_LT(scores[1].score, -Search::WIN / 2);  // anything else loses
 }
 
 TEST(SearchTest, TakesTheWinningCapture) {
@@ -65,9 +65,9 @@ TEST(SearchTest, BreaksAFiveByCaptureToHoldOn) {
 
     const MoveScores scores = search(board, Player::WHITE, 4);
 
+    ASSERT_EQ(scores.size(), 1u);  // any other move loses at once: only the capture is searched
     EXPECT_EQ(scores.front().pos, (Position{7, 11}));
-    EXPECT_GT(scores.front().score, scores[1].score);
-    EXPECT_EQ(scores[1].score, 1 - Search::WIN);  // any other move loses at once
+    EXPECT_EQ(scores.front().score, 2 - Search::WIN);  // lost, but one move later than without capturing
 }
 
 // Same position, but White already captured 8 stones: the capture now wins the game,
@@ -100,4 +100,17 @@ TEST(SearchTest, SeesAWinTwoMovesAhead) {
 
     EXPECT_GT(scores.front().score, Search::WIN / 2);
     EXPECT_TRUE(scores.front().pos == (Position{6, 9}) || scores.front().pos == (Position{10, 9}));
+}
+
+// Move ordering and forced answers make deeper searches affordable.
+TEST(SearchTest, SearchesSixMovesAheadQuickly) {
+    Board board;
+    place(board, Player::BLACK, {{9, 9}, {10, 10}, {8, 10}});
+    place(board, Player::WHITE, {{9, 10}, {10, 9}, {8, 8}});
+    SearchProgress progress;
+
+    const MoveScores scores = Search(board, Player::BLACK, progress).scoreMoves(6);
+
+    EXPECT_FALSE(scores.empty());
+    EXPECT_LT(progress.nodes, 2'000'000);
 }
