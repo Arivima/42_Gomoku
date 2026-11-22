@@ -88,9 +88,26 @@ void ring(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color
 }
 
 void stone(const RenderContext& ctx, sf::Vector2f center, float radius, Player player) {
+    if (const sf::Texture* texture = ctx.stoneImages[player == Player::BLACK ? 0 : 1]) {
+        image(ctx, *texture, center, 2.f * (radius + STONE_OUTLINE));
+        return;
+    }
     ShapeBatch batch;
     batch.stone(center, radius, player, ctx.palette);
     batch.draw(ctx);
+}
+
+void image(const RenderContext& ctx, const sf::Texture& texture, sf::Vector2f center, float size, float degrees,
+           sf::Color tint) {
+    const sf::Vector2f textureSize(texture.getSize());
+    const float scale = size / std::max(textureSize.x, textureSize.y);
+    sf::Sprite sprite(texture);
+    sprite.setOrigin(textureSize / 2.f);
+    sprite.setScale({scale, scale});
+    sprite.setPosition(center);
+    sprite.setRotation(sf::degrees(degrees));
+    sprite.setColor(tint);
+    ctx.target.draw(sprite);
 }
 
 sf::Texture makeDiscTexture() {

@@ -4,6 +4,7 @@
 
 #include "app/session.hpp"
 #include "rendering/draw_utils.hpp"
+#include "rendering/easter_eggs.hpp"
 #include "rendering/start_screen.hpp"
 #include "ui/palette.hpp"
 #include "ui/ui_state.hpp"
@@ -20,6 +21,7 @@ private:
     sf::Texture m_disc = Draw::makeDiscTexture();
     Palette m_palette = Palette::dark();
     bool m_isDark = true;
+    EasterEggs m_eggs;
 
     bool m_onStartScreen = true;
     StartScreen m_startScreen;

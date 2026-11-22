@@ -1,6 +1,8 @@
 #pragma once
 
 #include <SFML/Graphics/Color.hpp>
+#include <cmath>
+#include <cstdint>
 
 // Every color of the interface, for the dark and light themes.
 struct Palette {
@@ -106,7 +108,61 @@ struct Palette {
         return p;
     }
 
+    // Easter eggs (hidden themes).
+
+    // The dark theme with its surfaces cycling through the hues, one turn every 6 seconds.
+    static Palette rainbow(float seconds) {
+        const float hue = seconds * 60.f;
+        Palette p = dark();
+        p.boardBackground = hsv(hue, 0.35f, 0.95f);
+        p.boardLine = hsv(hue + 180.f, 0.8f, 0.35f);
+        p.boardCoordinate = p.boardLine;
+        p.surface = hsv(hue + 180.f, 0.5f, 0.3f);
+        p.surfaceSecondary = hsv(hue + 180.f, 0.5f, 0.2f);
+        p.border = hsv(hue + 90.f, 0.5f, 0.5f);
+        p.accent = hsv(hue + 90.f, 0.7f, 0.8f);
+        return p;
+    }
+
+    static Palette cats() {
+        Palette p = dark();
+        p.boardBackground = sf::Color(255, 182, 213);
+        p.boardLine = sf::Color(219, 48, 130);
+        p.boardCoordinate = sf::Color(180, 0, 100);
+        p.surface = sf::Color(200, 70, 140);
+        p.surfaceSecondary = sf::Color(170, 30, 110);
+        p.border = sf::Color(255, 150, 200);
+        p.text = sf::Color::White;
+        p.textSecondary = sf::Color(255, 220, 240);
+        p.accent = sf::Color(150, 0, 90);
+        return p;
+    }
+
+    static Palette dogs() {
+        Palette p = dark();
+        p.boardBackground = sf::Color(170, 150, 230);
+        p.boardLine = sf::Color(40, 40, 120);
+        p.boardCoordinate = sf::Color(40, 40, 120);
+        p.surface = sf::Color(60, 40, 110);
+        p.surfaceSecondary = sf::Color(45, 30, 90);
+        p.border = sf::Color(120, 100, 200);
+        p.textSecondary = sf::Color(200, 190, 240);
+        p.accent = sf::Color(100, 130, 255);
+        return p;
+    }
+
 private:
+    // Hue in degrees, saturation and value in [0, 1].
+    static sf::Color hsv(float hue, float saturation, float value) {
+        const float h = std::fmod(std::fmod(hue, 360.f) + 360.f, 360.f) / 60.f;
+        const float c = value * saturation;
+        const float x = c * (1.f - std::fabs(std::fmod(h, 2.f) - 1.f));
+        const float rgb[6][3] = {{c, x, 0}, {x, c, 0}, {0, c, x}, {0, x, c}, {x, 0, c}, {c, 0, x}};
+        const float* f = rgb[static_cast<int>(h) % 6];
+        auto channel = [&](float v) { return static_cast<std::uint8_t>((v + value - c) * 255.f); };
+        return {channel(f[0]), channel(f[1]), channel(f[2])};
+    }
+
     // Colors shared by both themes.
     static Palette common() {
         Palette p;

@@ -37,7 +37,7 @@ void GomokuApp::run() {
 
 // With nothing to compute, sleep until the next event instead of redrawing 60 times per second.
 void GomokuApp::processEvents() {
-    if (!hasPendingWork())
+    if (!hasPendingWork() && !m_eggs.isActive())
         if (const std::optional event = m_window.waitEvent()) handleEvent(*event);
     while (const std::optional event = m_window.pollEvent()) handleEvent(*event);
 }
@@ -139,6 +139,7 @@ void GomokuApp::handleKey(sf::Keyboard::Key key) {
             setPopup(Popup::HISTORY);
             break;
         default:
+            m_eggs.handleKey(key);
             break;
     }
 }
@@ -216,8 +217,9 @@ void GomokuApp::update() {
 }
 
 void GomokuApp::render() {
-    m_window.clear(m_palette.boardBackground);
-    const RenderContext ctx{m_window, m_font, m_palette, m_disc};
+    const Palette palette = m_eggs.palette(m_palette);
+    m_window.clear(palette.boardBackground);
+    const RenderContext ctx{m_window, m_font, palette, m_disc, m_eggs.stoneImages()};
 
     if (m_onStartScreen) {
         m_startScreen.draw(ctx);
@@ -226,6 +228,7 @@ void GomokuApp::render() {
         drawBoard(ctx, state);
         drawPanel(ctx, state);
         drawBottomBar(ctx, state);
+        m_eggs.drawDecorations(ctx);
         drawPopup(ctx, state);
     }
     m_window.display();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
+#include <array>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -14,6 +15,8 @@ struct RenderContext {
     const sf::Font& font;
     const Palette& palette;
     const sf::Texture& disc;  // white anti-aliased disc, see Draw::makeDiscTexture()
+    // Easter eggs: images drawn instead of the black and white stones (both or neither).
+    std::array<const sf::Texture*, 2> stoneImages{};
 };
 
 // Rectangles and discs drawn in a single call, in the order they were added. Hundreds of
@@ -54,7 +57,12 @@ void rect(const RenderContext& ctx, sf::FloatRect area, sf::Color fill, sf::Colo
 
 void ring(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color color, float thickness);
 
+// A stone: a disc with an outline, or its image when the context has stone images.
 void stone(const RenderContext& ctx, sf::Vector2f center, float radius, Player player);
+
+// `texture` scaled to `size` (longest side), centred on `center`, rotated and tinted.
+void image(const RenderContext& ctx, const sf::Texture& texture, sf::Vector2f center, float size, float degrees = 0.f,
+           sf::Color tint = sf::Color::White);
 
 // The texture behind ShapeBatch: a white disc with an anti-aliased edge, tinted when drawn.
 sf::Texture makeDiscTexture();

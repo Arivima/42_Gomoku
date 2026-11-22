@@ -65,7 +65,9 @@ Le sujet compte au plus 5 bonus.
 | Règles d'ouverture Pro, Swap, Swap2 | **Pro** : la première pierre noire au centre, la deuxième à 3 cases ou plus du centre. **Swap** : le premier joueur pose 3 pierres (noire, blanche, noire), l'autre choisit sa couleur. **Swap2** : l'autre peut aussi poser 2 pierres de plus (blanche, noire) et laisser le premier choisir. L'IA sait poser l'ouverture et choisir sa couleur | Écran de démarrage : « Règle d'ouverture » ; un encadré du panneau dit qui doit faire quoi, un carré rouge guide la règle Pro, le choix de couleur se fait par boutons en bas du plateau. Annuler revient d'abord sur le choix de couleur |
 | IA contre IA | Deux IA s'affrontent, un coup toutes les 0,4 s au plus vite ; `Espace` met en pause, gauche / droite avancent coup par coup. Pratique pour mesurer le temps moyen sur une partie entière | Écran de démarrage : « IA contre IA » |
 
-Autres extras : popup des règles (`I`), thème clair / sombre (`P`), choix de qui commence contre l'IA.
+Autres extras : popup des règles (`I`), thème clair / sombre (`P`), choix de qui commence contre l'IA,
+thèmes cachés pendant la partie : `Entrée` arc-en-ciel animé, `K` chats, `G` chiens (pierres remplacées par des
+animaux qui flottent aussi sur la fenêtre ; la même touche revient au thème normal).
 
 ---
 

@@ -147,9 +147,14 @@ void drawHover(const RenderContext& ctx, const UIState& state) {
 void drawBoard(const RenderContext& ctx, const UIState& state) {
     ShapeBatch shapes;
     addGrid(shapes, ctx.palette);
-    for (const UIState::Stone& stone : state.stones)
-        shapes.stone(boardToScreen(stone.pos), STONE_RADIUS, stone.player, ctx.palette);
+    const bool images = ctx.stoneImages[0] != nullptr;  // easter eggs: one sprite per stone
+    if (!images)
+        for (const UIState::Stone& stone : state.stones)
+            shapes.stone(boardToScreen(stone.pos), STONE_RADIUS, stone.player, ctx.palette);
     shapes.draw(ctx);
+    if (images)
+        for (const UIState::Stone& stone : state.stones)
+            Draw::stone(ctx, boardToScreen(stone.pos), STONE_RADIUS, stone.player);
 
     drawCoordinates(ctx);
     drawMoveNumbers(ctx, state);
