@@ -1,159 +1,118 @@
 #include "rendering/start_screen.hpp"
 
-StartScreen::StartScreen(const sf::Font& font, const Palette& palette)
-    : m_font(font), m_palette(palette) {}
+#include <algorithm>
+#include <array>
+#include <string>
+#include <vector>
 
-void StartScreen::reset() {
-    m_selectedMode  = GameMode::HUMAN_VS_HUMAN;
-    m_selectedColor = Player::BLACK;
-    m_selectedRule  = OpeningRule::STANDARD;
-    m_startRequested = false;
+#include "rendering/layout.hpp"
+#include "ui/labels.hpp"
+
+namespace {
+
+constexpr float CENTER_X = Layout::WINDOW_W / 2.f;
+constexpr float CENTER_Y = Layout::WINDOW_H / 2.f;
+
+// Vertical positions: title top, group labels, start button centre.
+constexpr float TITLE_Y = CENTER_Y - 240.f;
+constexpr float MODE_Y = CENTER_Y - 140.f;
+constexpr float FIRST_PLAYER_Y = CENTER_Y - 40.f;
+constexpr float RULE_Y = CENTER_Y + 60.f;
+constexpr float START_Y = CENTER_Y + 180.f;
+constexpr float LABEL_TO_BUTTONS = 22.f;
+
+constexpr sf::Vector2f BUTTON_SIZE{160.f, 42.f};
+constexpr float BUTTON_GAP = 14.f;
+constexpr sf::Vector2f START_BUTTON_SIZE{220.f, 54.f};
+
+constexpr unsigned FONT_TITLE = 48u;
+constexpr unsigned FONT_GROUP_LABEL = 14u;
+constexpr unsigned FONT_BUTTON = 15u;
+constexpr unsigned FONT_START_BUTTON = 20u;
+
+// The choices of each button row, in display order.
+constexpr std::array<GameMode, 2> MODES = {GameMode::HUMAN_VS_HUMAN, GameMode::HUMAN_VS_AI};
+constexpr std::array<Player, 2> HUMAN_COLORS = {Player::BLACK, Player::WHITE};  // "Human first", "AI first"
+constexpr std::array<OpeningRule, 4> RULES = {OpeningRule::STANDARD, OpeningRule::PRO, OpeningRule::SWAP,
+                                              OpeningRule::SWAP2};
+
+template <typename T, std::size_t N>
+std::size_t indexOf(const std::array<T, N>& values, T value) {
+    return static_cast<std::size_t>(std::find(values.begin(), values.end(), value) - values.begin());
 }
 
-StartConfig StartScreen::getConfig() const {
-    return {m_selectedMode, m_selectedColor, m_selectedRule};
+// Button `index` of a centred row of `count` buttons, below a group label at `labelY`.
+sf::FloatRect buttonRect(float labelY, std::size_t count, std::size_t index) {
+    const float rowW = count * BUTTON_SIZE.x + (count - 1) * BUTTON_GAP;
+    const float x = CENTER_X - rowW / 2.f + index * (BUTTON_SIZE.x + BUTTON_GAP);
+    return {{x, labelY + LABEL_TO_BUTTONS}, BUTTON_SIZE};
 }
 
-void StartScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& window) {
-    const auto* click = event.getIf<sf::Event::MouseButtonPressed>();
-    if (!click || click->button != sf::Mouse::Button::Left) return;
-
-    sf::Vector2f pos = window.mapPixelToCoords(click->position);
-
-    int idx = -1;
-    if (hitTest(pos, m_modeRects, idx)) {
-        m_selectedMode  = (idx == 0) ? GameMode::HUMAN_VS_HUMAN : GameMode::HUMAN_VS_AI;
-        m_selectedColor = Player::BLACK; // reset to default whenever mode changes
-        return;
-    }
-    if (m_selectedMode == GameMode::HUMAN_VS_AI && hitTest(pos, m_colorRects, idx)) {
-        m_selectedColor = (idx == 0) ? Player::BLACK : Player::WHITE;
-        return;
-    }
-    if (hitTest(pos, m_ruleRects, idx)) {
-        static const OpeningRule rules[] = {
-            OpeningRule::STANDARD, OpeningRule::PRO,
-            OpeningRule::SWAP,     OpeningRule::SWAP2
-        };
-        m_selectedRule = rules[idx];
-        return;
-    }
-    if (m_startRect.contains(pos)) {
-        m_startRequested = true;
-    }
+sf::FloatRect startButtonRect() {
+    return {{CENTER_X - START_BUTTON_SIZE.x / 2.f, START_Y - START_BUTTON_SIZE.y / 2.f}, START_BUTTON_SIZE};
 }
 
-void StartScreen::draw(sf::RenderWindow& window) const {
-    drawBackground(window);
-
-    auto winSize = window.getView().getSize();
-    float cx = winSize.x / 2.f;
-    float cy = winSize.y / 2.f;
-
-    drawTitle(window, {cx, cy + GROUP_Y_TITLE});
-
-    float groupX = cx - (BUTTON_WIDTH + BUTTON_GAP / 2.f);
-
-    drawGroup(window, {groupX, cy + GROUP_Y_MODE}, "Game mode",
-              {"Human vs Human", "Human vs AI"},
-              m_modeRects,
-              m_selectedMode == GameMode::HUMAN_VS_HUMAN ? 0 : 1);
-
-    if (m_selectedMode == GameMode::HUMAN_VS_AI) {
-        drawGroup(window, {groupX, cy + GROUP_Y_COLOR}, "Who starts?",
-                  {"Human first", "AI first"},
-                  m_colorRects,
-                  m_selectedColor == Player::BLACK ? 0 : 1);
-    } else {
-        m_colorRects.clear(); // ensure no stale hit-rects in HvH mode
-    }
-
-    drawGroup(window, {cx - (BUTTON_WIDTH * 2 + BUTTON_GAP * 1.5f), cy + GROUP_Y_RULES}, "Opening rule",
-              {"Standard", "Pro", "Swap", "Swap2"},
-              m_ruleRects,
-              static_cast<int>(m_selectedRule));
-
-    drawStartButton(window, {cx, cy + GROUP_Y_START});
+std::optional<std::size_t> clickedButton(sf::Vector2f pos, float labelY, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i)
+        if (buttonRect(labelY, count, i).contains(pos)) return i;
+    return std::nullopt;
 }
 
-void StartScreen::drawBackground(sf::RenderWindow& window) const {
-    auto winSize = window.getView().getSize();
-    sf::RectangleShape bg({winSize.x, winSize.y});
-    bg.setFillColor(m_palette.surface);
-    window.draw(bg);
-}
-
-void StartScreen::drawTitle(sf::RenderWindow& window, sf::Vector2f pos) const {
-    sf::Text title(m_font, TITLE_TEXT, FONT_SIZE_TITLE);
-    title.setFillColor(m_palette.text);
-    auto bounds = title.getLocalBounds();
-    title.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y});
-    title.setPosition(pos);
-    window.draw(title);
-}
-
-void StartScreen::drawGroup(sf::RenderWindow& window, sf::Vector2f origin,
-                             const std::string& groupLabel,
-                             const std::vector<std::string>& labels,
-                             std::vector<sf::FloatRect>& rects,
-                             int selected) const {
-    sf::Text lbl(m_font, groupLabel, FONT_SIZE_GROUP_LABEL);
-    lbl.setFillColor(m_palette.textSecondary);
-    lbl.setPosition({origin.x, origin.y});
-    window.draw(lbl);
-
-    rects.clear();
-    for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
-        sf::FloatRect rect{
-            {origin.x + i * (BUTTON_WIDTH + BUTTON_GAP), origin.y + GROUP_BUTTON_Y_OFFSET},
-            {BUTTON_WIDTH, BUTTON_HEIGHT}
-        };
-        rects.push_back(rect);
-        drawButton(window, rect, labels[i], i == selected);
+void drawGroup(const RenderContext& ctx, const std::string& title, float labelY, const std::vector<std::string>& labels,
+               std::size_t selected) {
+    const Palette& p = ctx.palette;
+    Draw::text(ctx, title, FONT_GROUP_LABEL, {buttonRect(labelY, labels.size(), 0).position.x, labelY},
+               p.textSecondary);
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+        const sf::FloatRect rect = buttonRect(labelY, labels.size(), i);
+        Draw::rect(ctx, rect, i == selected ? p.accent : p.border);
+        Draw::centeredText(ctx, labels[i], FONT_BUTTON, rect.position + rect.size / 2.f, p.text);
     }
 }
 
-void StartScreen::drawButton(sf::RenderWindow& window, sf::FloatRect rect,
-                              const std::string& label, bool selected) const {
-    sf::RectangleShape btn(rect.size);
-    btn.setPosition(rect.position);
-    btn.setFillColor(selected ? m_palette.accent : m_palette.border);
-    window.draw(btn);
+}  // namespace
 
-    sf::Text text(m_font, label, FONT_SIZE_BUTTON);
-    text.setFillColor(m_palette.text);
-    auto bounds = text.getLocalBounds();
-    text.setOrigin({bounds.position.x + bounds.size.x / 2.f,
-                    bounds.position.y + bounds.size.y / 2.f});
-    text.setPosition({rect.position.x + rect.size.x / 2.f,
-                      rect.position.y + rect.size.y / 2.f});
-    window.draw(text);
-}
-
-void StartScreen::drawStartButton(sf::RenderWindow& window, sf::Vector2f center) const {
-    m_startRect = {{center.x - START_BUTTON_WIDTH / 2.f, center.y - START_BUTTON_HEIGHT / 2.f},
-                   {START_BUTTON_WIDTH, START_BUTTON_HEIGHT}};
-
-    sf::RectangleShape btn(m_startRect.size);
-    btn.setPosition(m_startRect.position);
-    btn.setFillColor(m_palette.accentActive);
-    window.draw(btn);
-
-    sf::Text text(m_font, START_BUTTON_LABEL, FONT_SIZE_START_BUTTON);
-    text.setFillColor(sf::Color::White);
-    auto bounds = text.getLocalBounds();
-    text.setOrigin({bounds.position.x + bounds.size.x / 2.f,
-                    bounds.position.y + bounds.size.y / 2.f});
-    text.setPosition(center);
-    window.draw(text);
-}
-
-bool StartScreen::hitTest(sf::Vector2f pos, const std::vector<sf::FloatRect>& rects, int& idx) const {
-    for (int i = 0; i < static_cast<int>(rects.size()); ++i) {
-        if (rects[i].contains(pos)) {
-            idx = i;
-            return true;
+std::optional<GameConfig> StartScreen::handleClick(sf::Vector2f pos) {
+    if (const auto i = clickedButton(pos, MODE_Y, MODES.size())) {
+        m_config.mode = MODES[*i];
+        m_config.humanColor = Player::BLACK;
+        return std::nullopt;
+    }
+    if (m_config.mode == GameMode::HUMAN_VS_AI) {
+        if (const auto i = clickedButton(pos, FIRST_PLAYER_Y, HUMAN_COLORS.size())) {
+            m_config.humanColor = HUMAN_COLORS[*i];
+            return std::nullopt;
         }
     }
-    return false;
+    if (const auto i = clickedButton(pos, RULE_Y, RULES.size())) {
+        m_config.openingRule = RULES[*i];
+        return std::nullopt;
+    }
+    if (startButtonRect().contains(pos)) return m_config;
+    return std::nullopt;
+}
+
+void StartScreen::draw(const RenderContext& ctx) const {
+    const Palette& p = ctx.palette;
+    Draw::rect(ctx, {{0.f, 0.f}, {Layout::WINDOW_W, Layout::WINDOW_H}}, p.surface);
+
+    sf::Text title(ctx.font, "Gomoku", FONT_TITLE);
+    const sf::FloatRect bounds = title.getLocalBounds();
+    title.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y});
+    title.setPosition({CENTER_X, TITLE_Y});
+    title.setFillColor(p.text);
+    ctx.target.draw(title);
+
+    drawGroup(ctx, "Game mode", MODE_Y, {Labels::gameMode(MODES[0]), Labels::gameMode(MODES[1])},
+              indexOf(MODES, m_config.mode));
+    if (m_config.mode == GameMode::HUMAN_VS_AI)
+        drawGroup(ctx, "Who starts?", FIRST_PLAYER_Y, {"Human first", "AI first"},
+                  indexOf(HUMAN_COLORS, m_config.humanColor));
+
+    std::vector<std::string> ruleLabels;
+    for (OpeningRule rule : RULES) ruleLabels.push_back(Labels::openingRule(rule));
+    drawGroup(ctx, "Opening rule", RULE_Y, ruleLabels, indexOf(RULES, m_config.openingRule));
+
+    Draw::rect(ctx, startButtonRect(), p.accentActive);
+    Draw::centeredText(ctx, "Start game", FONT_START_BUTTON, {CENTER_X, START_Y}, p.textOnAccent);
 }

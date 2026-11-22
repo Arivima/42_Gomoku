@@ -1,307 +1,163 @@
 #include "rendering/panel_renderer.hpp"
 
-#include <algorithm>
-#include <cstddef>
-#include <iomanip>
-#include <sstream>
+#include <array>
+#include <string>
 
-#include "ui/text_utils.hpp"
+#include "rendering/layout.hpp"
+#include "ui/labels.hpp"
 
-static constexpr const char* COL_LABELS = "ABCDEFGHIJKLMNOPQRS";
+namespace {
 
-PanelRenderer::PanelRenderer(const sf::Font& font, const Palette& palette) : m_font(font), m_palette(palette) {}
+using Layout::PANEL_W;
+using Layout::PANEL_X;
 
-void PanelRenderer::draw(sf::RenderWindow& window, const UIState& state) const {
-    drawBackground(window);
+constexpr const char* TITLE = "Gomoku";
+constexpr float PANEL_TOP = 15.f;
+constexpr float TITLE_BLOCK_H = 40.f;
+constexpr float TITLE_UNDERLINE_GAP = 6.f;
+constexpr float SEPARATOR_MARGIN = 6.f;  // above and below each separator line
+constexpr float ROW_H = 24.f;
+constexpr float VALUE_COLUMN = 150.f;  // label / value split of the settings rows
 
-    float y = Y_PANEL_START;
+constexpr unsigned FONT_TITLE = 22u;
+constexpr unsigned FONT_TURN = 15u;
+constexpr unsigned FONT_BODY = 14u;
+constexpr unsigned FONT_SMALL = 13u;
 
-    // Title
-    drawTitle(window, y);
-    y += TITLE_BLOCK_HEIGHT;
+constexpr float TURN_H = 44.f;
+constexpr float TURN_STONE_RADIUS = 10.f;
+constexpr float TURN_STONE_X = 20.f;
 
-    // Turn button (top slot, immediately after title)
-    drawSeparator(window, y + SEP_MARGIN);
-    y += SEP_BLOCK;
-    drawTurnButton(window, state, y);
-    y += TURN_BUTTON_HEIGHT;
+constexpr float CAPTURE_STONE_RADIUS = 7.f;
+constexpr float CAPTURE_COLUMN = 110.f;
+constexpr float CAPTURE_COLUMN_GAP = 55.f;
+constexpr float CAPTURE_TEXT_OFFSET = 12.f;
 
-    // Mode / Coach / Debug info
-    drawSeparator(window, y + SEP_MARGIN);
-    y += SEP_BLOCK;
-    drawModeSection(window, state, y);
-    y += 4.f * ROW_HEIGHT;
+constexpr std::array<float, 4> STATS_COLUMNS = {70.f, 140.f, 210.f, 280.f};  // last, min, max, avg
 
-    // Captures
-    drawSeparator(window, y + SEP_MARGIN);
-    y += SEP_BLOCK;
-    drawCaptures(window, state, y);
-    y += ROW_HEIGHT;
+constexpr float WARNING_H = 110.f;
+constexpr float WARNING_PADDING = 10.f;
+constexpr float WARNING_BODY_Y = 32.f;
+constexpr float WARNING_LINE_H = 20.f;
+constexpr std::size_t WARNING_WRAP = 40;
 
-    // Stats + debug trace rows (HvAI only)
-    if (state.gameMode == GameMode::HUMAN_VS_AI) {
-        drawSeparator(window, y + SEP_MARGIN);
-        y += SEP_BLOCK;
-        drawStatsSection(window, state, y);
-        y += 3.f * ROW_HEIGHT;  // header + timer + depth
-        if (state.debugEnabled && state.searchTrace.has_value())
-            y += DEBUG_SUB_GAP + 2.f * ROW_HEIGHT;  // nodes/cuts + branch
-    }
+// Each section draws itself from `y` and returns the height it used.
+using Section = float (*)(const RenderContext&, const UIState&, float);
 
-    // Principal variation (debug + HvAI only)
-    if (state.debugEnabled && state.searchTrace.has_value()) {
-        drawSeparator(window, y + SEP_MARGIN);
-        y += SEP_BLOCK;
-        drawPVSection(window, state, y);
-        int pvMoves = static_cast<int>(state.searchTrace->pv.size());
-        int pvRows = std::max(1, (pvMoves + 2) / 3);                // 3 moves per row, ≥ 1
-        y += ROW_HEIGHT + static_cast<float>(pvRows) * ROW_HEIGHT;  // header + rows
-    }
-
-    // Warning (conditional)
-    if (state.warningMessage.has_value()) {
-        drawSeparator(window, y + SEP_MARGIN);
-        y += SEP_BLOCK;
-        drawWarningBox(window, state, y);
-        y += WARNING_HEIGHT;
-    }
-
-    // Cell info on hover (conditional)
-    if (state.hoveredCellInfo.has_value()) {
-        drawSeparator(window, y + SEP_MARGIN);
-        y += SEP_BLOCK;
-        drawCellInfo(window, state, y);
-    }
-}
-
-void PanelRenderer::drawBackground(sf::RenderWindow& window) const {
-    auto winSize = window.getView().getSize();
-    sf::RectangleShape bg({PANEL_WIDTH + PANEL_PADDING, winSize.y});
-    bg.setPosition({PANEL_X - PANEL_PADDING, 0.f});
-    bg.setFillColor(m_palette.surface);
-    window.draw(bg);
-}
-
-void PanelRenderer::drawTitle(sf::RenderWindow& window, float y) const {
-    const float cx = PANEL_X + PANEL_WIDTH / 2.f;
-
-    sf::Text title(m_font, TITLE_TEXT, FONT_SIZE_TITLE);
-    auto bounds = title.getLocalBounds();
+float drawTitle(const RenderContext& ctx, float y) {
+    sf::Text title(ctx.font, TITLE, FONT_TITLE);
+    const sf::FloatRect bounds = title.getLocalBounds();
+    const float centerX = PANEL_X + PANEL_W / 2.f;
     title.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y});
-    title.setPosition({cx, y});
-    title.setFillColor(m_palette.text);
-    window.draw(title);
-
-    float tw = bounds.size.x;
-    sf::RectangleShape underline({tw, 2.f});
-    underline.setPosition({cx - tw / 2.f, y + bounds.size.y + 6.f});
-    underline.setFillColor(m_palette.accent);
-    window.draw(underline);
+    title.setPosition({centerX, y});
+    title.setFillColor(ctx.palette.text);
+    ctx.target.draw(title);
+    Draw::rect(ctx, {{centerX - bounds.size.x / 2.f, y + bounds.size.y + TITLE_UNDERLINE_GAP}, {bounds.size.x, 2.f}},
+               ctx.palette.accent);
+    return TITLE_BLOCK_H;
 }
 
-void PanelRenderer::drawSeparator(sf::RenderWindow& window, float y) const {
-    sf::RectangleShape sep({PANEL_WIDTH, SEPARATOR_HEIGHT});
-    sep.setPosition({PANEL_X, y});
-    sep.setFillColor(m_palette.border);
-    window.draw(sep);
+// Separator line, then the section below it.
+float drawSection(const RenderContext& ctx, const UIState& state, float y, Section section) {
+    Draw::rect(ctx, {{PANEL_X, y + SEPARATOR_MARGIN}, {PANEL_W, 1.f}}, ctx.palette.border);
+    const float separatorH = 2.f * SEPARATOR_MARGIN + 1.f;
+    return separatorH + section(ctx, state, y + separatorH);
 }
 
-void PanelRenderer::drawTurnButton(sf::RenderWindow& window, const UIState& state, float y) const {
-    sf::RectangleShape btn({PANEL_WIDTH, TURN_BUTTON_HEIGHT});
-    btn.setPosition({PANEL_X, y});
-    btn.setFillColor(m_palette.accent);
-    window.draw(btn);
+float drawTurn(const RenderContext& ctx, const UIState& state, float y) {
+    Draw::rect(ctx, {{PANEL_X, y}, {PANEL_W, TURN_H}}, ctx.palette.accent);
+    const float centerY = y + TURN_H / 2.f;
+    if (!state.isGameOver) Draw::stone(ctx, {PANEL_X + TURN_STONE_X, centerY}, TURN_STONE_RADIUS, state.currentPlayer);
+    Draw::centeredText(ctx, state.turnLabel, FONT_TURN, {PANEL_X + PANEL_W / 2.f, centerY}, ctx.palette.textOnAccent);
+    return TURN_H;
+}
 
-    const float cy = y + TURN_BUTTON_HEIGHT / 2.f;
+float drawSettings(const RenderContext& ctx, const UIState& state, float y) {
+    const Palette& p = ctx.palette;
+    auto row = [&](int index, const std::string& label, const std::string& value, sf::Color valueColor) {
+        const float rowY = y + index * ROW_H;
+        Draw::text(ctx, label, FONT_BODY, {PANEL_X, rowY}, p.textSecondary);
+        Draw::text(ctx, value, FONT_BODY, {PANEL_X + VALUE_COLUMN, rowY}, valueColor);
+    };
+    auto toggle = [&](int index, const std::string& label, bool on) {
+        row(index, label, on ? "Active" : "Inactive", on ? p.accentActive : p.accentInactive);
+    };
+    row(0, "Mode :", Labels::gameMode(state.config.mode), p.text);
+    row(1, "Opening rule :", Labels::openingRule(state.config.openingRule), p.text);
+    toggle(2, "AI Coach :", state.coachEnabled);
+    toggle(3, "Debug :", state.debugEnabled);
+    return 4 * ROW_H;
+}
 
-    if (!state.isGameOver) {
-        const bool isBlack = state.currentPlayer == Player::BLACK;
-        const sf::Color fill = isBlack ? sf::Color::Black : sf::Color::White;
-        const sf::Color outline = isBlack ? sf::Color(130, 130, 130) : sf::Color::Black;
-        drawSmallCircle(window, {PANEL_X + TURN_STONE_PAD, cy}, TURN_STONE_RADIUS, fill, outline);
+// Stones captured by each player, next to that player's stone.
+float drawCaptures(const RenderContext& ctx, const UIState& state, float y) {
+    Draw::text(ctx, "Captures", FONT_BODY, {PANEL_X, y}, ctx.palette.text);
+    auto counter = [&](float x, Player player, int count) {
+        Draw::stone(ctx, {x, y + CAPTURE_STONE_RADIUS + 1.f}, CAPTURE_STONE_RADIUS, player);
+        Draw::text(ctx, std::to_string(count), FONT_BODY, {x + CAPTURE_TEXT_OFFSET, y}, ctx.palette.text);
+    };
+    counter(PANEL_X + CAPTURE_COLUMN, Player::WHITE, state.whiteCaptures);
+    counter(PANEL_X + CAPTURE_COLUMN + CAPTURE_COLUMN_GAP, Player::BLACK, state.blackCaptures);
+    return ROW_H;
+}
+
+float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
+    auto row = [&](float rowY, const std::string& label, const std::array<std::string, 4>& cells, sf::Color color) {
+        Draw::text(ctx, label, FONT_SMALL, {PANEL_X, rowY}, color);
+        for (std::size_t i = 0; i < cells.size(); ++i)
+            Draw::text(ctx, cells[i], FONT_SMALL, {PANEL_X + STATS_COLUMNS[i], rowY}, color);
+    };
+    row(y, "Stats", {"last", "min", "max", "avg"}, ctx.palette.textSecondary);
+
+    if (state.aiStats) {
+        const AiStats& s = *state.aiStats;
+        auto ms = [](float value) { return std::to_string(static_cast<int>(value)) + "ms"; };
+        auto num = [](int value) { return std::to_string(value); };
+        row(y + ROW_H, "Timer", {ms(s.lastMs), ms(s.minMs), ms(s.maxMs), ms(s.avgMs)}, ctx.palette.text);
+        row(y + 2 * ROW_H, "Depth", {num(s.lastDepth), num(s.minDepth), num(s.maxDepth), num(s.avgDepth)},
+            ctx.palette.text);
     }
-
-    sf::Text label(m_font, state.turnLabel, FONT_SIZE_TURN);
-    auto bounds = label.getLocalBounds();
-    label.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f});
-    label.setPosition({PANEL_X + PANEL_WIDTH / 2.f, cy});
-    label.setFillColor(sf::Color::White);
-    window.draw(label);
+    return 3 * ROW_H;
 }
 
-void PanelRenderer::drawModeSection(sf::RenderWindow& window, const UIState& state, float y) const {
-    drawInfoRow(window, y, "Mode :", gameModeStr(state.gameMode), m_palette.text);
-    drawInfoRow(window, y + ROW_HEIGHT, "Opening rule :", openingRuleStr(state.openingRule), m_palette.text);
-    drawInfoRow(window, y + ROW_HEIGHT * 2, "AI Coach :", state.coachEnabled ? "Active" : "Inactive",
-                state.coachEnabled ? m_palette.accentActive : m_palette.accentInactive);
-    drawInfoRow(window, y + ROW_HEIGHT * 3, "Debug :", state.debugEnabled ? "Active" : "Inactive",
-                state.debugEnabled ? m_palette.accentActive : m_palette.accentInactive);
-}
+float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
+    const Palette& p = ctx.palette;
+    Draw::rect(ctx, {{PANEL_X, y}, {PANEL_W, WARNING_H}}, p.warningBackground, p.accentWarning, 2.f);
+    Draw::text(ctx, "! Warning", FONT_BODY, {PANEL_X + WARNING_PADDING, y + WARNING_PADDING}, p.warningText);
 
-void PanelRenderer::drawCaptures(sf::RenderWindow& window, const UIState& state, float y) const {
-    const float cx = PANEL_X + CAPTURE_COL_X;
-    drawText(window, "Captures", FONT_SIZE_BODY, {PANEL_X, y}, m_palette.text);
-
-    drawSmallCircle(window, {cx, y + CAPTURE_STONE_RADIUS + 1.f}, CAPTURE_STONE_RADIUS, sf::Color::White,
-                    sf::Color::Black);
-    drawText(window, std::to_string(state.whiteCaptures), FONT_SIZE_BODY, {cx + CAPTURE_TEXT_OFFSET, y},
-             m_palette.text);
-
-    drawSmallCircle(window, {cx + CAPTURE_COL_GAP, y + CAPTURE_STONE_RADIUS + 1.f}, CAPTURE_STONE_RADIUS,
-                    sf::Color::Black, sf::Color(100, 100, 100));
-    drawText(window, std::to_string(state.blackCaptures), FONT_SIZE_BODY,
-             {cx + CAPTURE_COL_GAP + CAPTURE_TEXT_OFFSET, y}, m_palette.text);
-}
-
-void PanelRenderer::drawStatsSection(sf::RenderWindow& window, const UIState& state, float y) const {
-    const float x0 = PANEL_X;
-    const float xL = x0 + STATS_COL_LAST;
-    const float xMn = x0 + STATS_COL_MIN;
-    const float xMx = x0 + STATS_COL_MAX;
-    const float xAv = x0 + STATS_COL_AVG;
-
-    // Header row
-    drawText(window, "Stats", FONT_SIZE_SMALL, {x0, y}, m_palette.textSecondary);
-    drawText(window, "last", FONT_SIZE_SMALL, {xL, y}, m_palette.textSecondary);
-    drawText(window, "min", FONT_SIZE_SMALL, {xMn, y}, m_palette.textSecondary);
-    drawText(window, "max", FONT_SIZE_SMALL, {xMx, y}, m_palette.textSecondary);
-    drawText(window, "avg", FONT_SIZE_SMALL, {xAv, y}, m_palette.textSecondary);
-
-    if (state.aiStats.has_value()) {
-        const auto& s = *state.aiStats;
-
-        auto fmtMs = [](float ms) { return std::to_string(static_cast<int>(ms)) + "ms"; };
-
-        drawText(window, "Timer", FONT_SIZE_SMALL, {x0, y + ROW_HEIGHT}, m_palette.text);
-        drawText(window, fmtMs(s.lastMs), FONT_SIZE_SMALL, {xL, y + ROW_HEIGHT}, m_palette.text);
-        drawText(window, fmtMs(s.minMs), FONT_SIZE_SMALL, {xMn, y + ROW_HEIGHT}, m_palette.text);
-        drawText(window, fmtMs(s.maxMs), FONT_SIZE_SMALL, {xMx, y + ROW_HEIGHT}, m_palette.text);
-        drawText(window, fmtMs(s.avgMs), FONT_SIZE_SMALL, {xAv, y + ROW_HEIGHT}, m_palette.text);
-
-        drawText(window, "Depth", FONT_SIZE_SMALL, {x0, y + 2.f * ROW_HEIGHT}, m_palette.text);
-        drawText(window, std::to_string(s.lastDepth), FONT_SIZE_SMALL, {xL, y + 2.f * ROW_HEIGHT}, m_palette.text);
-        drawText(window, std::to_string(s.minDepth), FONT_SIZE_SMALL, {xMn, y + 2.f * ROW_HEIGHT}, m_palette.text);
-        drawText(window, std::to_string(s.maxDepth), FONT_SIZE_SMALL, {xMx, y + 2.f * ROW_HEIGHT}, m_palette.text);
-        drawText(window, std::to_string(s.avgDepth), FONT_SIZE_SMALL, {xAv, y + 2.f * ROW_HEIGHT}, m_palette.text);
+    float lineY = y + WARNING_BODY_Y;
+    for (const std::string& line : Draw::wrap(*state.warning, WARNING_WRAP)) {
+        Draw::text(ctx, line, FONT_SMALL, {PANEL_X + WARNING_PADDING, lineY}, p.text);
+        lineY += WARNING_LINE_H;
     }
-
-    // Debug trace rows appended after the base stats
-    if (state.debugEnabled && state.searchTrace.has_value()) {
-        const float dy = y + 3.f * ROW_HEIGHT + DEBUG_SUB_GAP;
-        const auto& trace = *state.searchTrace;
-
-        drawText(window, "Nodes: " + std::to_string(trace.nodesEvaluated), FONT_SIZE_SMALL, {x0, dy}, m_palette.text);
-        drawText(window, "Cuts: " + std::to_string(trace.cutoffs), FONT_SIZE_SMALL, {x0 + 140.f, dy}, m_palette.text);
-
-        std::ostringstream ss;
-        ss << std::fixed << std::setprecision(1) << trace.branchFactor;
-        drawText(window, "Branch: " + ss.str() + "\xc3\x97", FONT_SIZE_SMALL, {x0, dy + ROW_HEIGHT}, m_palette.text);
-    }
+    return WARNING_H;
 }
 
-void PanelRenderer::drawPVSection(sf::RenderWindow& window, const UIState& state, float y) const {
-    drawText(window, "Principal Variation", FONT_SIZE_BODY, {PANEL_X, y}, m_palette.accent);
-    y += ROW_HEIGHT;
-
-    const auto& pv = state.searchTrace->pv;
-    if (pv.empty()) {
-        drawText(window, "\xe2\x80\x94", FONT_SIZE_SMALL, {PANEL_X, y}, m_palette.textSecondary);
-        return;
-    }
-
-    int row = 0;
-    for (int i = 0; i < static_cast<int>(pv.size()); i += 3) {
-        std::string line;
-        for (int j = 0; j < 3 && i + j < static_cast<int>(pv.size()); ++j) {
-            if (!line.empty()) line += "   ";
-            line += std::to_string(i + j + 1);
-            line += '.';
-            line += COL_LABELS[pv[i + j].x];
-            line += std::to_string(pv[i + j].y + 1);
-        }
-        drawText(window, line, FONT_SIZE_SMALL, {PANEL_X, y + static_cast<float>(row) * ROW_HEIGHT}, m_palette.text);
-        ++row;
-    }
+float drawCellInfo(const RenderContext& ctx, const UIState& state, float y) {
+    const Palette& p = ctx.palette;
+    const UIState::CellInfo& info = *state.hoveredCell;
+    Draw::text(ctx, "Cell info", FONT_BODY, {PANEL_X, y}, p.accent);
+    Draw::text(ctx, info.coord, FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
+    Draw::text(ctx, info.legality, FONT_SMALL, {PANEL_X, y + 2 * ROW_H},
+               info.isLegal ? p.accentActive : p.accentDanger);
+    if (info.score)
+        Draw::text(ctx, "Score: " + std::to_string(*info.score), FONT_SMALL, {PANEL_X, y + 3 * ROW_H}, p.textSecondary);
+    return 4 * ROW_H;
 }
 
-void PanelRenderer::drawWarningBox(sf::RenderWindow& window, const UIState& state, float y) const {
-    sf::RectangleShape box({PANEL_WIDTH, WARNING_HEIGHT});
-    box.setPosition({PANEL_X, y});
-    box.setFillColor(m_palette.warningBackground);
-    box.setOutlineColor(m_palette.accentWarning);
-    box.setOutlineThickness(WARNING_OUTLINE_WIDTH);
-    window.draw(box);
+}  // namespace
 
-    drawText(window, "! Warning", FONT_SIZE_BODY, {PANEL_X + WARNING_PADDING_X, y + WARNING_PADDING_TOP},
-             m_palette.warningText);
+void drawPanel(const RenderContext& ctx, const UIState& state) {
+    using namespace Layout;
+    const float panelLeft = PANEL_X - PANEL_MARGIN;
+    Draw::rect(ctx, {{panelLeft, 0.f}, {WINDOW_W - panelLeft, WINDOW_H}}, ctx.palette.surface);
 
-    const std::string& msg = *state.warningMessage;
-    if (msg.size() <= WARNING_WRAP_LENGTH) {
-        drawText(window, msg, FONT_SIZE_SMALL, {PANEL_X + WARNING_PADDING_X, y + WARNING_BODY_Y}, m_palette.text);
-    } else {
-        auto mid = msg.rfind(' ', WARNING_WRAP_LENGTH);
-        if (mid == std::string::npos) mid = 40;
-        drawText(window, msg.substr(0, mid), FONT_SIZE_SMALL, {PANEL_X + WARNING_PADDING_X, y + WARNING_BODY_Y},
-                 m_palette.text);
-        drawText(window, msg.substr(mid + 1), FONT_SIZE_SMALL, {PANEL_X + WARNING_PADDING_X, y + WARNING_BODY_Y2},
-                 m_palette.text);
-    }
-}
-
-void PanelRenderer::drawCellInfo(sf::RenderWindow& window, const UIState& state, float y) const {
-    const auto& info = *state.hoveredCellInfo;
-
-    drawText(window, "Cell info", FONT_SIZE_BODY, {PANEL_X, y}, m_palette.accent);
-    drawText(window, info.coordLabel, FONT_SIZE_SMALL, {PANEL_X, y + ROW_HEIGHT}, m_palette.text);
-
-    const std::string legalStr = info.isLegal ? "Legal" : "Illegal: " + info.illegalReason;
-    const sf::Color legalCol = info.isLegal ? m_palette.accentActive : m_palette.accentDanger;
-    drawText(window, legalStr, FONT_SIZE_SMALL, {PANEL_X, y + ROW_HEIGHT * 2.f}, legalCol);
-
-    if (info.aiScore.has_value()) {
-        std::ostringstream ss;
-        ss << std::fixed << std::setprecision(1) << *info.aiScore;
-        drawText(window, "Score: " + ss.str(), FONT_SIZE_SMALL, {PANEL_X, y + ROW_HEIGHT * 3.f},
-                 m_palette.textSecondary);
-    }
-}
-
-void PanelRenderer::drawInfoRow(sf::RenderWindow& window, float y, const std::string& label, const std::string& value,
-                                sf::Color valueColor) const {
-    drawText(window, label, FONT_SIZE_BODY, {PANEL_X, y}, m_palette.textSecondary);
-    drawText(window, value, FONT_SIZE_BODY, {PANEL_X + INFO_COLUMN_X, y}, valueColor);
-}
-
-void PanelRenderer::drawText(sf::RenderWindow& window, const std::string& text, unsigned int size, sf::Vector2f pos,
-                             sf::Color color) const {
-    TextUtils::drawMixed(window, m_font, m_emojiFont, text, size, pos, color);
-}
-
-void PanelRenderer::drawSmallCircle(sf::RenderWindow& window, sf::Vector2f center, float radius, sf::Color fill,
-                                    sf::Color outline) const {
-    sf::CircleShape c(radius);
-    c.setOrigin({radius, radius});
-    c.setPosition(center);
-    c.setFillColor(fill);
-    c.setOutlineColor(outline);
-    c.setOutlineThickness(1.f);
-    window.draw(c);
-}
-
-std::string PanelRenderer::gameModeStr(GameMode mode) const {
-    return mode == GameMode::HUMAN_VS_AI ? "Human vs AI" : "Human vs Human";
-}
-
-std::string PanelRenderer::openingRuleStr(OpeningRule rule) const {
-    switch (rule) {
-        case OpeningRule::STANDARD:
-            return "Standard";
-        case OpeningRule::PRO:
-            return "Pro";
-        case OpeningRule::SWAP:
-            return "Swap";
-        case OpeningRule::SWAP2:
-            return "Swap2";
-    }
-    return "Standard";
+    float y = PANEL_TOP;
+    y += drawTitle(ctx, y);
+    y += drawSection(ctx, state, y, drawTurn);
+    y += drawSection(ctx, state, y, drawSettings);
+    y += drawSection(ctx, state, y, drawCaptures);
+    if (state.config.mode == GameMode::HUMAN_VS_AI) y += drawSection(ctx, state, y, drawAiStats);
+    if (state.warning) y += drawSection(ctx, state, y, drawWarning);
+    if (state.hoveredCell) drawSection(ctx, state, y, drawCellInfo);
 }

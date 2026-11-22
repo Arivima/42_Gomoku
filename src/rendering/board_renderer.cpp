@@ -4,239 +4,117 @@
 #include <cstdint>
 #include <string>
 
-BoardRenderer::BoardRenderer(const Palette& palette)
-    : m_palette(palette),
-      m_cellSize(DEFAULT_CELL_SIZE),
-      m_offsetX(DEFAULT_OFFSET_X),
-      m_offsetY(DEFAULT_OFFSET_Y),
-      m_stoneRadius(DEFAULT_STONE_RADIUS),
-      m_lineWidth(DEFAULT_LINE_WIDTH) {}
+#include "rendering/layout.hpp"
+#include "ui/labels.hpp"
 
-void BoardRenderer::drawBoard(sf::RenderWindow& window, const sf::Font& font) {
-    const float gridSize = m_cellSize * (GomokuBoard::BOARD_SIZE - 1);
+namespace {
 
-    sf::RectangleShape boardBg({gridSize + PADDING * 2.f, gridSize + PADDING * 2.f});
-    boardBg.setPosition({m_offsetX - PADDING, m_offsetY - PADDING});
-    boardBg.setFillColor(m_palette.boardBackground);
-    window.draw(boardBg);
+using Layout::boardToScreen;
 
-    sf::RectangleShape line;
-    line.setFillColor(m_palette.boardLine);
+constexpr float LINE_WIDTH = 1.5f;
+constexpr float STONE_RADIUS = 13.f;
+constexpr float STAR_RADIUS = 4.f;
+constexpr int STAR_POINTS[] = {3, 9, 15};  // 4th, 10th and 16th lines
+constexpr float LABEL_OFFSET = 18.f;
+constexpr unsigned LABEL_FONT_SIZE = 14u;
+constexpr unsigned SMALL_FONT_SIZE = 10u;  // move numbers, candidate ranks
+constexpr std::uint8_t GHOST_ALPHA = 100;
+constexpr float RING_RADIUS = STONE_RADIUS + 1.f;
+constexpr float RING_THICKNESS = 3.f;
+constexpr float HEAT_DOT_RADIUS = STONE_RADIUS * 0.65f;
+constexpr float BADGE_RADIUS = STONE_RADIUS * 0.55f;
 
-    for (int i = 0; i < GomokuBoard::BOARD_SIZE; ++i) {
-        const float x = m_offsetX + i * m_cellSize;
-        const float y = m_offsetY + i * m_cellSize;
+void drawGrid(const RenderContext& ctx) {
+    using namespace Layout;
+    const Palette& p = ctx.palette;
+    const float wood = GRID_SIZE + 2.f * BOARD_PADDING;
+    Draw::rect(ctx, {{GRID_X - BOARD_PADDING, GRID_Y - BOARD_PADDING}, {wood, wood}}, p.boardBackground);
 
-        line.setSize({gridSize, m_lineWidth});
-        line.setPosition({m_offsetX, y - m_lineWidth / 2.f});
-        window.draw(line);
-
-        line.setSize({m_lineWidth, gridSize});
-        line.setPosition({x - m_lineWidth / 2.f, m_offsetY});
-        window.draw(line);
+    for (int i = 0; i < Gomoku::BOARD_SIZE; ++i) {
+        const float offset = i * CELL_SIZE - LINE_WIDTH / 2.f;
+        Draw::rect(ctx, {{GRID_X, GRID_Y + offset}, {GRID_SIZE, LINE_WIDTH}}, p.boardLine);
+        Draw::rect(ctx, {{GRID_X + offset, GRID_Y}, {LINE_WIDTH, GRID_SIZE}}, p.boardLine);
     }
+    for (int x : STAR_POINTS)
+        for (int y : STAR_POINTS) Draw::circle(ctx, boardToScreen({x, y}), STAR_RADIUS, p.boardLine);
 
-    sf::CircleShape star(STAR_RADIUS);
-    star.setOrigin({STAR_RADIUS, STAR_RADIUS});
-    star.setFillColor(m_palette.boardLine);
-
-    for (int sx : STAR_POINTS) {
-        for (int sy : STAR_POINTS) {
-            star.setPosition({m_offsetX + sx * m_cellSize, m_offsetY + sy * m_cellSize});
-            window.draw(star);
-        }
-    }
-
-    drawCoordinateLabels(window, font);
-}
-
-void BoardRenderer::drawCoordinateLabels(sf::RenderWindow& window, const sf::Font& font) const {
-    for (int i = 0; i < GomokuBoard::BOARD_SIZE; ++i) {
-        sf::Text colLabel(font, std::string(1, COL_LABELS[i]), LABEL_FONT_SIZE);
-        colLabel.setFillColor(m_palette.boardCoordinate);
-        auto cb = colLabel.getLocalBounds();
-        colLabel.setOrigin({cb.position.x + cb.size.x / 2.f, cb.position.y + cb.size.y / 2.f});
-        colLabel.setPosition({m_offsetX + i * m_cellSize, m_offsetY - LABEL_OFFSET});
-        window.draw(colLabel);
-
-        sf::Text rowLabel(font, std::to_string(i + 1), LABEL_FONT_SIZE);
-        rowLabel.setFillColor(m_palette.boardCoordinate);
-        auto rb = rowLabel.getLocalBounds();
-        rowLabel.setOrigin({rb.position.x + rb.size.x / 2.f, rb.position.y + rb.size.y / 2.f});
-        rowLabel.setPosition({m_offsetX - LABEL_OFFSET, m_offsetY + i * m_cellSize});
-        window.draw(rowLabel);
+    for (int i = 0; i < Gomoku::BOARD_SIZE; ++i) {
+        const sf::Vector2f top = boardToScreen({i, 0}) - sf::Vector2f{0.f, LABEL_OFFSET};
+        const sf::Vector2f left = boardToScreen({0, i}) - sf::Vector2f{LABEL_OFFSET, 0.f};
+        Draw::centeredText(ctx, Labels::column(i), LABEL_FONT_SIZE, top, p.boardCoordinate);
+        Draw::centeredText(ctx, std::to_string(i + 1), LABEL_FONT_SIZE, left, p.boardCoordinate);
     }
 }
 
-void BoardRenderer::drawStones(sf::RenderWindow& window, const GomokuBoard& board, const sf::Font& font,
-                               bool showMoveNumbers) {
-    for (int y = 0; y < GomokuBoard::BOARD_SIZE; ++y) {
-        for (int x = 0; x < GomokuBoard::BOARD_SIZE; ++x) {
-            const Cell cell = board.getCell(x, y);
-            if (cell == Cell::EMPTY) continue;
-
-            window.draw(createStoneShape({x, y}, cell));
-
-            if (showMoveNumbers) {
-                int num = board.getMoveNumber({x, y});
-                if (num > 0) {
-                    sf::Text numText(font, std::to_string(num), MOVE_NUM_FONT_SIZE);
-                    numText.setFillColor(cell == Cell::BLACK ? sf::Color::White : sf::Color::Black);
-                    auto bounds = numText.getLocalBounds();
-                    numText.setOrigin(
-                        {bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f});
-                    auto [px, py] = boardToScreen({x, y});
-                    numText.setPosition({px, py});
-                    window.draw(numText);
-                }
-            }
+void drawStones(const RenderContext& ctx, const UIState& state) {
+    for (const UIState::Stone& stone : state.stones) {
+        const sf::Vector2f center = boardToScreen(stone.pos);
+        Draw::stone(ctx, center, STONE_RADIUS, stone.player);
+        if (state.showMoveNumbers && stone.moveNumber > 0) {
+            const sf::Color color = stone.player == Player::BLACK ? ctx.palette.stoneWhite : ctx.palette.stoneBlack;
+            Draw::centeredText(ctx, std::to_string(stone.moveNumber), SMALL_FONT_SIZE, center, color);
         }
     }
 }
 
-void BoardRenderer::drawOverlays(sf::RenderWindow& window, const UIState& state) {
-    for (const auto& overlay : state.overlays) {
-        sf::Color color;
-        switch (overlay.kind) {
-            case UIState::OverlayKind::LAST_MOVE:
-                color = m_palette.ringLastMove;
-                break;
-            case UIState::OverlayKind::FORBIDDEN:
-                color = m_palette.ringForbidden;
-                break;
-            case UIState::OverlayKind::THREAT:
-                color = m_palette.ringThreat;
-                break;
-            case UIState::OverlayKind::COACH_SUGGESTION:
-                color = m_palette.ringSuggestion;
-                break;
-        }
-        drawRing(window, overlay.pos, color);
-    }
-}
-
-void BoardRenderer::drawDebugHeatmap(sf::RenderWindow& window, const UIState& state, const sf::Font& font) const {
+// Debug: every legal move as a dot from blue (low score) to red (high score),
+// and the best candidates as numbered badges.
+void drawHeatMap(const RenderContext& ctx, const UIState& state) {
     if (state.heatMap.empty()) return;
+    const auto [lowest, highest] =
+        std::minmax_element(state.heatMap.begin(), state.heatMap.end(),
+                            [](const MoveScore& a, const MoveScore& b) { return a.score < b.score; });
+    const float range = static_cast<float>(highest->score - lowest->score);
 
-    // Find min/max among valid (non-occupied) scores for normalisation
-    bool found = false;
-    float minScore = 0.f, maxScore = 0.f;
-    for (float s : state.heatMap) {
-        if (s < 0.f) continue;
-        if (!found) {
-            minScore = maxScore = s;
-            found = true;
-        } else {
-            minScore = std::min(minScore, s);
-            maxScore = std::max(maxScore, s);
-        }
-    }
-    if (!found || maxScore <= minScore) return;
-
-    const float range = maxScore - minScore;
-    const float dotR = m_stoneRadius * 0.65f;
-
-    // Semi-transparent heat circles: cold-blue (low score) → hot-red (high score)
-    for (int y = 0; y < GomokuBoard::BOARD_SIZE; ++y) {
-        for (int x = 0; x < GomokuBoard::BOARD_SIZE; ++x) {
-            float score = state.heatMap[y * GomokuBoard::BOARD_SIZE + x];
-            if (score < 0.f) continue;
-
-            float t = (score - minScore) / range;
-            sf::Color col(static_cast<std::uint8_t>(t * 220.f), 20u, static_cast<std::uint8_t>((1.f - t) * 220.f), 75u);
-
-            sf::CircleShape dot(dotR);
-            dot.setOrigin({dotR, dotR});
-            auto [px, py] = boardToScreen({x, y});
-            dot.setPosition({px, py});
-            dot.setFillColor(col);
-            window.draw(dot);
+    if (range > 0.f) {
+        for (const MoveScore& s : state.heatMap) {
+            const float t = static_cast<float>(s.score - lowest->score) / range;
+            const sf::Color heat(static_cast<std::uint8_t>(t * 220.f), 20, static_cast<std::uint8_t>((1.f - t) * 220.f),
+                                 75);
+            Draw::circle(ctx, boardToScreen(s.pos), HEAT_DOT_RADIUS, heat);
         }
     }
 
-    // Gold badges with rank number for the top-5 candidates
-    const float badgeR = m_stoneRadius * 0.55f;
-    for (int i = 0; i < static_cast<int>(state.topCandidates.size()); ++i) {
-        const auto& [pos, score] = state.topCandidates[i];
-        auto [px, py] = boardToScreen(pos);
-
-        sf::CircleShape badge(badgeR);
-        badge.setOrigin({badgeR, badgeR});
-        badge.setPosition({px, py});
-        badge.setFillColor(sf::Color(255, 195, 0, 220));
-        window.draw(badge);
-
-        sf::Text label(font, std::to_string(i + 1), CANDIDATE_FONT_SIZE);
-        auto bounds = label.getLocalBounds();
-        label.setOrigin({bounds.position.x + bounds.size.x / 2.f, bounds.position.y + bounds.size.y / 2.f});
-        label.setPosition({px, py});
-        label.setFillColor(sf::Color::Black);
-        window.draw(label);
+    for (std::size_t rank = 0; rank < state.topCandidates.size(); ++rank) {
+        const sf::Vector2f center = boardToScreen(state.topCandidates[rank].pos);
+        Draw::circle(ctx, center, BADGE_RADIUS, ctx.palette.candidateBadge);
+        Draw::centeredText(ctx, std::to_string(rank + 1), SMALL_FONT_SIZE, center, ctx.palette.candidateText);
     }
 }
 
-void BoardRenderer::drawHover(sf::RenderWindow& window, const UIState& state) {
-    if (!state.hoverPos.has_value()) return;
-
-    const auto [px, py] = boardToScreen(*state.hoverPos);
-    const auto alpha = static_cast<std::uint8_t>(GHOST_ALPHA);
-
-    sf::Color ghostColor =
-        (state.currentPlayer == Player::BLACK) ? sf::Color(0, 0, 0, alpha) : sf::Color(255, 255, 255, alpha);
-
-    sf::CircleShape ghost(m_stoneRadius);
-    ghost.setOrigin({m_stoneRadius, m_stoneRadius});
-    ghost.setPosition({px, py});
-    ghost.setFillColor(ghostColor);
-    window.draw(ghost);
-}
-
-void BoardRenderer::drawRing(sf::RenderWindow& window, Position pos, sf::Color color) const {
-    const float r = m_stoneRadius + RING_EXTRA;
-    sf::CircleShape ring(r);
-    ring.setOrigin({r, r});
-    auto [px, py] = boardToScreen(pos);
-    ring.setPosition({px, py});
-    ring.setFillColor(sf::Color::Transparent);
-    ring.setOutlineColor(color);
-    ring.setOutlineThickness(RING_THICKNESS);
-    window.draw(ring);
-}
-
-sf::CircleShape BoardRenderer::createStoneShape(Position pos, Cell cell) const {
-    const auto [px, py] = boardToScreen(pos);
-
-    sf::CircleShape stone(m_stoneRadius);
-    stone.setOrigin({m_stoneRadius, m_stoneRadius});
-    stone.setPosition({px, py});
-
-    if (cell == Cell::BLACK) {
-        stone.setFillColor(sf::Color::Black);
-    } else {
-        stone.setFillColor(sf::Color::White);
-        stone.setOutlineThickness(STONE_OUTLINE_WIDTH);
-        stone.setOutlineColor(sf::Color::Black);
+sf::Color overlayColor(const Palette& p, UIState::OverlayKind kind) {
+    switch (kind) {
+        case UIState::OverlayKind::LAST_MOVE:
+            return p.ringLastMove;
+        case UIState::OverlayKind::FORBIDDEN:
+            return p.ringForbidden;
+        case UIState::OverlayKind::THREAT:
+            return p.ringThreat;
+        case UIState::OverlayKind::SUGGESTION:
+            return p.ringSuggestion;
     }
-
-    return stone;
+    return p.ringLastMove;
 }
 
-Position BoardRenderer::screenToBoard(sf::Vector2f screenPos) const {
-    const int x = static_cast<int>((screenPos.x - m_offsetX + m_cellSize / 2.f) / m_cellSize);
-    const int y = static_cast<int>((screenPos.y - m_offsetY + m_cellSize / 2.f) / m_cellSize);
-    return {x, y};
+void drawOverlays(const RenderContext& ctx, const UIState& state) {
+    for (const UIState::Overlay& overlay : state.overlays)
+        Draw::ring(ctx, boardToScreen(overlay.pos), RING_RADIUS, overlayColor(ctx.palette, overlay.kind),
+                   RING_THICKNESS);
 }
 
-sf::Vector2f BoardRenderer::boardToScreen(Position boardPos) const {
-    return {m_offsetX + boardPos.x * m_cellSize, m_offsetY + boardPos.y * m_cellSize};
+void drawHover(const RenderContext& ctx, const UIState& state) {
+    if (!state.hoverPos) return;
+    sf::Color ghost = state.currentPlayer == Player::BLACK ? ctx.palette.stoneBlack : ctx.palette.stoneWhite;
+    ghost.a = GHOST_ALPHA;
+    Draw::circle(ctx, boardToScreen(*state.hoverPos), STONE_RADIUS, ghost);
 }
 
-void BoardRenderer::setCellSize(float size) {
-    m_cellSize = size;
-    m_stoneRadius = size * STONE_RADIUS_RATIO;
-}
+}  // namespace
 
-void BoardRenderer::setBoardOffset(float offsetX, float offsetY) {
-    m_offsetX = offsetX;
-    m_offsetY = offsetY;
+void drawBoard(const RenderContext& ctx, const UIState& state) {
+    drawGrid(ctx);
+    drawStones(ctx, state);
+    drawHeatMap(ctx, state);
+    drawOverlays(ctx, state);
+    drawHover(ctx, state);
 }
