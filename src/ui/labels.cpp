@@ -6,14 +6,16 @@
 
 namespace Labels {
 
-std::string colorName(Player player) { return player == Player::BLACK ? "Black" : "White"; }
+std::string colorName(Player player) { return player == Player::BLACK ? "Noir" : "Blanc"; }
 
 std::string playerName(Player player, const GameConfig& config) {
-    if (config.mode == GameMode::HUMAN_VS_AI) return player == config.humanColor ? "Human" : "AI";
-    return player == Player::BLACK ? "Player 1" : "Player 2";
+    if (config.mode == GameMode::HUMAN_VS_AI) return player == config.humanColor ? "Humain" : "IA";
+    return player == Player::BLACK ? "Joueur 1" : "Joueur 2";
 }
 
-std::string gameMode(GameMode mode) { return mode == GameMode::HUMAN_VS_AI ? "Human vs AI" : "Human vs Human"; }
+std::string gameMode(GameMode mode) {
+    return mode == GameMode::HUMAN_VS_AI ? "Humain contre IA" : "Humain contre humain";
+}
 
 std::string openingRule(OpeningRule rule) {
     switch (rule) {
@@ -38,20 +40,20 @@ std::string time(Timestamp timestamp) {
     std::tm local{};
     localtime_r(&t, &local);
     std::ostringstream out;
-    out << std::put_time(&local, "%Y%m%d %H:%M");
+    out << std::put_time(&local, "%H:%M:%S");
     return out.str();
 }
 
 std::string failReason(MoveFailReason reason) {
     switch (reason) {
         case MoveFailReason::OCCUPIED:
-            return "That cell is already occupied.";
+            return "Case déjà occupée";
         case MoveFailReason::OUT_OF_BOUNDS:
-            return "Move is outside the board.";
+            return "Hors du plateau";
         case MoveFailReason::DOUBLE_THREE:
-            return "Forbidden: double-three.";
+            return "Double-trois interdit";
         case MoveFailReason::GAME_OVER:
-            return "The game is over.";
+            return "Partie terminée";
         case MoveFailReason::NONE:
             break;
     }
@@ -61,11 +63,11 @@ std::string failReason(MoveFailReason reason) {
 std::string turn(const Game& game, const GameConfig& config) {
     switch (game.getStatus()) {
         case GameStatus::DRAW:
-            return "Draw!";
+            return "Égalité !";
         case GameStatus::BLACK_WINS:
-            return "Black wins!";
+            return "Noir gagne !";
         case GameStatus::WHITE_WINS:
-            return "White wins!";
+            return "Blanc gagne !";
         case GameStatus::PLAYING:
             break;
     }
@@ -75,9 +77,9 @@ std::string turn(const Game& game, const GameConfig& config) {
 
 std::string gameOver(const Game& game) {
     const auto& win = game.getWinInfo();
-    if (!win) return "The board is full — draw!";
+    if (!win) return "Le plateau est plein : égalité !";
     const std::string winner = colorName(win->winner);
-    return win->byCaptureWin ? winner + " wins by capture! (10 stones)" : winner + " wins by alignment!";
+    return win->byCaptureWin ? winner + " gagne par capture ! (10 pierres)" : winner + " gagne par alignement !";
 }
 
 }  // namespace Labels

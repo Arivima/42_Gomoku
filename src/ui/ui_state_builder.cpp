@@ -7,7 +7,7 @@
 namespace {
 
 constexpr std::size_t DEBUG_CANDIDATES = 5;
-constexpr const char* ENDGAME_WARNING = "Endgame capture rule activated!";
+constexpr const char* ENDGAME_WARNING = "Règle de capture de fin de partie activée !";
 
 // Stones on the board, each with the number of the move that placed it.
 std::vector<UIState::Stone> buildStones(const Game& game) {
@@ -56,7 +56,7 @@ UIState::CellInfo buildCellInfo(const Session& session, Position pos) {
         for (const MoveScore& s : *analysis)
             if (s.pos == pos) score = s.score;
 
-    return {Labels::coord(pos), legal, legal ? "Legal" : "Illegal: " + Labels::failReason(reason), score};
+    return {Labels::coord(pos), legal, legal ? "Coup autorisé" : Labels::failReason(reason), score};
 }
 
 std::vector<UIState::HistoryRow> buildHistory(const Session& session) {
@@ -68,7 +68,7 @@ std::vector<UIState::HistoryRow> buildHistory(const Session& session) {
         rows.push_back({static_cast<int>(i) + 1, Labels::time(move.timestamp),
                         Labels::playerName(move.player, session.getConfig()), Labels::colorName(move.player),
                         Labels::coord(move.pos),
-                        move.captured.empty() ? "" : "captures " + std::to_string(move.captured.size())});
+                        move.captured.empty() ? "" : "capture " + std::to_string(move.captured.size()) + " pierres"});
     }
     return rows;
 }

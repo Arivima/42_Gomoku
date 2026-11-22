@@ -6,7 +6,8 @@
 namespace {
 
 constexpr const char* SHORTCUTS =
-    "R Restart  |  Esc Quit  |  Left Undo  |  Right Redo  |  C Coach  |  D Debug  |  I Rules  |  H History  |  P Theme";
+    "R Recommencer  |  Échap Quitter  |  Gauche/Droite Annuler/Rétablir  |  C Coach  |  D Debug  |  I Règles  |  "
+    "H Historique  |  P Thème";
 
 constexpr unsigned FONT_SIZE = 13u;
 constexpr float PADDING_X = 20.f;
@@ -27,9 +28,9 @@ void drawBottomBar(const RenderContext& ctx) {
     Draw::rect(ctx, {{0.f, top}, {WINDOW_W, 1.f}}, p.border);
 
     const std::pair<sf::Color, const char*> legend[] = {
-        {p.ringLastMove, "last move"},
-        {p.ringForbidden, "forbidden"},
-        {p.ringThreat, "threat"},
+        {p.ringLastMove, "dernier coup"},
+        {p.ringForbidden, "interdit"},
+        {p.ringThreat, "menace"},
     };
     float x = PADDING_X;
     for (const auto& [color, label] : legend) {

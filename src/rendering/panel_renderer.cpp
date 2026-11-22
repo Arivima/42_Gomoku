@@ -32,7 +32,7 @@ constexpr float CAPTURE_COLUMN = 110.f;
 constexpr float CAPTURE_COLUMN_GAP = 55.f;
 constexpr float CAPTURE_TEXT_OFFSET = 12.f;
 
-constexpr std::array<float, 4> STATS_COLUMNS = {70.f, 140.f, 210.f, 280.f};  // last, min, max, avg
+constexpr std::array<float, 4> STATS_COLUMNS = {100.f, 170.f, 240.f, 310.f};  // last, min, max, avg
 
 constexpr float WARNING_H = 110.f;
 constexpr float WARNING_PADDING = 10.f;
@@ -73,11 +73,11 @@ float drawSettings(const RenderContext& ctx, const UIState& state, float y) {
         Draw::text(ctx, value, FONT_BODY, {PANEL_X + VALUE_COLUMN, rowY}, valueColor);
     };
     auto toggle = [&](int index, const std::string& label, bool on) {
-        row(index, label, on ? "Active" : "Inactive", on ? p.accentActive : p.accentInactive);
+        row(index, label, on ? "Activé" : "Désactivé", on ? p.accentActive : p.accentInactive);
     };
     row(0, "Mode :", Labels::gameMode(state.config.mode), p.text);
-    row(1, "Opening rule :", Labels::openingRule(state.config.openingRule), p.text);
-    toggle(2, "AI Coach :", state.coachEnabled);
+    row(1, "Ouverture :", Labels::openingRule(state.config.openingRule), p.text);
+    toggle(2, "Coach :", state.coachEnabled);
     toggle(3, "Debug :", state.debugEnabled);
     return 4 * ROW_H;
 }
@@ -100,14 +100,14 @@ float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
         for (std::size_t i = 0; i < cells.size(); ++i)
             Draw::text(ctx, cells[i], FONT_SMALL, {PANEL_X + STATS_COLUMNS[i], rowY}, color);
     };
-    row(y, "Stats", {"last", "min", "max", "avg"}, ctx.palette.textSecondary);
+    row(y, "Stats", {"dernier", "min", "max", "moy."}, ctx.palette.textSecondary);
 
     if (state.aiStats) {
         const AiStats& s = *state.aiStats;
-        auto ms = [](float value) { return std::to_string(static_cast<int>(value)) + "ms"; };
+        auto ms = [](float value) { return std::to_string(static_cast<int>(value)) + " ms"; };
         auto num = [](int value) { return std::to_string(value); };
-        row(y + ROW_H, "Timer", {ms(s.lastMs), ms(s.minMs), ms(s.maxMs), ms(s.avgMs)}, ctx.palette.text);
-        row(y + 2 * ROW_H, "Depth", {num(s.lastDepth), num(s.minDepth), num(s.maxDepth), num(s.avgDepth)},
+        row(y + ROW_H, "Temps", {ms(s.lastMs), ms(s.minMs), ms(s.maxMs), ms(s.avgMs)}, ctx.palette.text);
+        row(y + 2 * ROW_H, "Profondeur", {num(s.lastDepth), num(s.minDepth), num(s.maxDepth), num(s.avgDepth)},
             ctx.palette.text);
     }
     return 3 * ROW_H;
@@ -116,7 +116,7 @@ float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
 float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
     Draw::rect(ctx, {{PANEL_X, y}, {PANEL_W, WARNING_H}}, p.warningBackground, p.accentWarning, 2.f);
-    Draw::text(ctx, "! Warning", FONT_BODY, {PANEL_X + WARNING_PADDING, y + WARNING_PADDING}, p.warningText);
+    Draw::text(ctx, "! Attention", FONT_BODY, {PANEL_X + WARNING_PADDING, y + WARNING_PADDING}, p.warningText);
 
     float lineY = y + WARNING_BODY_Y;
     for (const std::string& line : Draw::wrap(*state.warning, WARNING_WRAP)) {
@@ -129,12 +129,13 @@ float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
 float drawCellInfo(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
     const UIState::CellInfo& info = *state.hoveredCell;
-    Draw::text(ctx, "Cell info", FONT_BODY, {PANEL_X, y}, p.accent);
+    Draw::text(ctx, "Case survolée", FONT_BODY, {PANEL_X, y}, p.accent);
     Draw::text(ctx, info.coord, FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
     Draw::text(ctx, info.legality, FONT_SMALL, {PANEL_X, y + 2 * ROW_H},
                info.isLegal ? p.accentActive : p.accentDanger);
     if (info.score)
-        Draw::text(ctx, "Score: " + std::to_string(*info.score), FONT_SMALL, {PANEL_X, y + 3 * ROW_H}, p.textSecondary);
+        Draw::text(ctx, "Score : " + std::to_string(*info.score), FONT_SMALL, {PANEL_X, y + 3 * ROW_H},
+                   p.textSecondary);
     return 4 * ROW_H;
 }
 

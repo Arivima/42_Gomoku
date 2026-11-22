@@ -9,17 +9,17 @@
 namespace Labels {
 
 inline constexpr const char* ENDGAME_CAPTURE_MESSAGE =
-    "Player aligned five stones — opponent may still break the line by capture.";
+    "Cinq pierres alignées : l'adversaire a un tour pour casser l'alignement par une capture.";
 
-std::string colorName(Player player);                             // "Black" / "White"
-std::string playerName(Player player, const GameConfig& config);  // "Player 1" / "Human" / "AI"...
-std::string gameMode(GameMode mode);                              // "Human vs AI"
+std::string colorName(Player player);                             // "Noir" / "Blanc"
+std::string playerName(Player player, const GameConfig& config);  // "Joueur 1" / "Humain" / "IA"...
+std::string gameMode(GameMode mode);                              // "Humain contre IA"
 std::string openingRule(OpeningRule rule);                        // "Swap2"
 std::string column(int x);                                        // "A".."S"
 std::string coord(Position pos);                                  // "H12"
-std::string time(Timestamp timestamp);                            // "20261122 17:05"
-std::string failReason(MoveFailReason reason);                    // "Forbidden: double-three."
-std::string turn(const Game& game, const GameConfig& config);     // "AI (White)", "Black wins!"
-std::string gameOver(const Game& game);                           // "Black wins by alignment!"
+std::string time(Timestamp timestamp);                            // "17:05:42"
+std::string failReason(MoveFailReason reason);                    // "Double-trois interdit"
+std::string turn(const Game& game, const GameConfig& config);     // "IA (Blanc)", "Noir gagne !"
+std::string gameOver(const Game& game);                           // "Noir gagne par alignement !"
 
 }  // namespace Labels

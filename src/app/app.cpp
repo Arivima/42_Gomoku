@@ -158,7 +158,7 @@ void GomokuApp::startGame(const GameConfig& config) {
 void GomokuApp::showOutcome(const MoveResult& result) {
     const Game& game = m_session.getGame();
     if (!result.success())
-        setPopup(Popup::ILLEGAL_MOVE, Labels::failReason(result.failReason));
+        setPopup(Popup::ILLEGAL_MOVE, Labels::failReason(result.failReason) + ".");
     else if (game.isGameOver())
         setPopup(Popup::GAME_OVER, Labels::gameOver(game));
     else if (result.endgameCaptureActive)
