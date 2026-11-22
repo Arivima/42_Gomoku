@@ -47,7 +47,13 @@ struct UIState {
     struct SearchInfo {
         float ms;
         int depth;
-        std::size_t evaluated;  // number of moves scored
+        long long nodes;  // positions evaluated
+    };
+
+    struct LiveSearchInfo {
+        SearchInfo search;      // so far
+        std::string bestCoord;  // best move found so far, empty if none yet
+        int bestScore = 0;
     };
 
     struct HistoryRow {
@@ -79,6 +85,7 @@ struct UIState {
     std::optional<AiStats> aiStats;              // HUMAN_VS_AI, after the first AI move
     std::optional<SearchInfo> suggestionSearch;  // HUMAN_VS_HUMAN, coach on, once the search is done
     std::optional<SearchInfo> debugSearch;       // debug on: the search behind the heat map
+    std::optional<LiveSearchInfo> liveSearch;    // debug on: the search running on the current position
     std::optional<std::string> warning;
     std::optional<CellInfo> hoveredCell;
 

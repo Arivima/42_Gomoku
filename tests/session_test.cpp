@@ -110,6 +110,24 @@ TEST(SessionTest, StaleSearchIsDropped) {
     EXPECT_EQ(analysis->scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 1));
 }
 
+// The debug view follows the running search of the current position, and only that one.
+TEST(SessionTest, LiveSearchOnlyForTheCurrentPosition) {
+    Session session;
+    session.start(GameConfig{});
+    EXPECT_FALSE(session.getLiveSearch().has_value());
+
+    session.update(true);  // starts a search of the empty board
+    ASSERT_TRUE(session.getLiveSearch().has_value());
+    EXPECT_GE(session.getLiveSearch()->ms, 0.f);
+
+    session.playHuman({9, 9});  // that search is now stale
+    EXPECT_FALSE(session.getLiveSearch().has_value());
+
+    waitForAnalysis(session);
+    EXPECT_FALSE(session.getLiveSearch().has_value());
+    EXPECT_EQ(session.getAnalysis()->nodes, static_cast<long long>(Gomoku::CELL_COUNT - 1));
+}
+
 TEST(SessionTest, KeepsTheSearchTheAiPlayedFrom) {
     Session session;
     session.start(humanVsAi(Player::BLACK));

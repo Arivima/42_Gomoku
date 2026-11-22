@@ -109,7 +109,14 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     if (debug) {
         state.heatMap = debug->scores;
         state.topCandidates = topMoves(debug->scores, DEBUG_CANDIDATES);
-        state.debugSearch = UIState::SearchInfo{debug->ms, debug->depth, debug->scores.size()};
+        state.debugSearch = UIState::SearchInfo{debug->ms, debug->depth, debug->nodes};
+    }
+    if (const auto live = session.getLiveSearch(); live && view.debugEnabled) {
+        state.liveSearch = UIState::LiveSearchInfo{{live->ms, live->depth, live->nodes}, "", 0};
+        if (live->best) {
+            state.liveSearch->bestCoord = Labels::coord(live->best->pos);
+            state.liveSearch->bestScore = live->best->score;
+        }
     }
 
     // Side panel
@@ -123,7 +130,7 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     if (session.getConfig().mode == GameMode::HUMAN_VS_AI) {
         state.aiStats = session.getAiStats();
     } else if (const Session::SearchResult* analysis = session.getAnalysis(); view.coachEnabled && analysis) {
-        state.suggestionSearch = UIState::SearchInfo{analysis->ms, analysis->depth, analysis->scores.size()};
+        state.suggestionSearch = UIState::SearchInfo{analysis->ms, analysis->depth, analysis->nodes};
     }
     if (const auto& pending = game.getPendingWin()) state.warning = Labels::endgameWarning(pending->winner);
     if ((view.coachEnabled || view.debugEnabled) && state.hoverPos)

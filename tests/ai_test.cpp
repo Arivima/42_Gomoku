@@ -39,7 +39,8 @@ TEST(AiEngineTest, ScoresOnlyLegalMoves) {
     Board board;
     place(board, Player::BLACK, {{7, 9}, {8, 9}, {9, 7}, {9, 8}});  // (9,9) is a double-three for Black
 
-    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK);
+    SearchProgress progress;
+    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK, progress);
 
     EXPECT_EQ(scores.size(), static_cast<std::size_t>(Gomoku::CELL_COUNT - 4 - 1));
     for (const MoveScore& s : scores) {
@@ -52,7 +53,28 @@ TEST(AiEngineTest, ScoresAreSortedBestFirst) {
     Board board;
     place(board, Player::WHITE, {{9, 9}, {10, 9}, {11, 9}});
 
-    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK);
+    SearchProgress progress;
+    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK, progress);
 
     for (std::size_t i = 1; i < scores.size(); ++i) EXPECT_GE(scores[i - 1].score, scores[i].score);
+}
+
+TEST(AiEngineTest, PublishesItsProgress) {
+    Board board;
+    place(board, Player::WHITE, {{9, 9}, {10, 9}});
+    SearchProgress progress;
+
+    const MoveScores scores = AiEngine{}.scoreMoves(board, Player::BLACK, progress);
+
+    EXPECT_EQ(progress.depth, 1);
+    EXPECT_EQ(progress.nodes, static_cast<long long>(scores.size()));
+    EXPECT_EQ(progress.bestIndex, scores.front().pos.index());
+    EXPECT_EQ(progress.bestScore, scores.front().score);
+}
+
+TEST(AiEngineTest, StopsWhenAsked) {
+    SearchProgress progress;
+    progress.stop = true;
+
+    EXPECT_TRUE(AiEngine{}.scoreMoves(Board{}, Player::BLACK, progress).empty());
 }

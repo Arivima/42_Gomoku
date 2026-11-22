@@ -49,7 +49,7 @@ Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.
 | Capture de fin de partie (casser un alignement, ou gagner si 4 paires déjà perdues) | ✅ | L'alignement menacé et les coups qui le cassent sont entourés en violet, un encadré explique qui doit jouer quoi |
 | Double-trois interdit (sauf s'il capture) | ✅ | Coup refusé avec la popup « Double-trois interdit » ; avec le coach, ces cases sont entourées en rouge |
 | Le programme ne plante pas | ✅ | 100 tests unitaires (`make test`) sur les règles, l'IA et le déroulé de partie |
-| Processus de debug du raisonnement de l'IA (recommandé) | ✅ | Touche `D` : heat map des scores, top 5 classé, temps, profondeur et nombre de coups évalués |
+| Processus de debug du raisonnement de l'IA pendant qu'elle réfléchit (recommandé) | ✅ | Touche `D` : pendant la recherche, profondeur, positions évaluées et meilleur coup provisoire en direct ; ensuite heat map des scores, top 5 classé, temps, profondeur et positions évaluées |
 
 ### Bonus
 
@@ -79,7 +79,7 @@ encore appliquées : ce n'est pas un bonus pour l'instant.
 | Flèche gauche | Annuler le dernier coup (contre l'IA : jusqu'au tour de l'humain) |
 | Flèche droite | Rétablir |
 | `C` | Coach : suggestions, menaces, cases interdites, numéros de coups |
-| `D` | Debug : raisonnement de l'IA (heat map, top 5, statistiques de recherche) |
+| `D` | Debug : raisonnement de l'IA (recherche en direct, heat map, top 5, statistiques de recherche) |
 | `I` | Règles de la partie |
 | `H` | Historique des coups (flèches haut / bas ou molette pour défiler) |
 | `P` | Thème clair / sombre |

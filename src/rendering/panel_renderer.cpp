@@ -135,12 +135,17 @@ float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
     return 5 * ROW_H;
 }
 
+// "128 ms  ·  profondeur 4  ·  12 345 positions évaluées"
+std::string searchSummary(const UIState::SearchInfo& search) {
+    return Labels::duration(search.ms) + "  ·  profondeur " + std::to_string(search.depth) + "  ·  " +
+           Labels::number(search.nodes) + " positions évaluées";
+}
+
 // Hotseat: how long the search behind the move suggestions took.
 float drawSuggestionTime(const RenderContext& ctx, const UIState& state, float y) {
     const UIState::SearchInfo& search = *state.suggestionSearch;
     Draw::text(ctx, "Temps de calcul des suggestions", FONT_BODY, {PANEL_X, y}, ctx.palette.text);
-    Draw::text(ctx, Labels::duration(search.ms) + "  ·  profondeur " + std::to_string(search.depth), FONT_SMALL,
-               {PANEL_X, y + ROW_H}, ctx.palette.text);
+    Draw::text(ctx, searchSummary(search), FONT_SMALL, {PANEL_X, y + ROW_H}, ctx.palette.text);
     return 2 * ROW_H;
 }
 
@@ -171,6 +176,19 @@ float drawCellInfo(const RenderContext& ctx, const UIState& state, float y) {
     return 2 * ROW_H;
 }
 
+// Debug: the search running right now, refreshed every frame.
+float drawLiveSearch(const RenderContext& ctx, const UIState& state, float y) {
+    const Palette& p = ctx.palette;
+    const UIState::LiveSearchInfo& live = *state.liveSearch;
+    Draw::text(ctx, "Debug  ·  recherche en cours", FONT_BODY, {PANEL_X, y}, p.accent);
+    Draw::text(ctx, searchSummary(live.search), FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
+    const std::string best = live.bestCoord.empty()
+                                 ? "aucun pour l'instant"
+                                 : live.bestCoord + "  (score " + std::to_string(live.bestScore) + ")";
+    Draw::text(ctx, "Meilleur coup provisoire : " + best, FONT_SMALL, {PANEL_X, y + 2 * ROW_H}, p.textSecondary);
+    return 3 * ROW_H;
+}
+
 // Debug: the search behind the heat map, and its best moves in two columns ("1.  J8   score 420").
 float drawDebug(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
@@ -178,10 +196,7 @@ float drawDebug(const RenderContext& ctx, const UIState& state, float y) {
     const bool humanVsAi = state.config.mode == GameMode::HUMAN_VS_AI;
     Draw::text(ctx, humanVsAi ? "Debug  ·  recherche du dernier coup de l'IA" : "Debug  ·  recherche de la position",
                FONT_BODY, {PANEL_X, y}, p.accent);
-    Draw::text(ctx,
-               Labels::duration(search.ms) + "  ·  profondeur " + std::to_string(search.depth) + "  ·  " +
-                   std::to_string(search.evaluated) + " coups évalués",
-               FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
+    Draw::text(ctx, searchSummary(search), FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
 
     for (std::size_t rank = 0; rank < state.topCandidates.size(); ++rank) {
         const MoveScore& move = state.topCandidates[rank];
@@ -210,5 +225,6 @@ void drawPanel(const RenderContext& ctx, const UIState& state) {
     if (state.suggestionSearch) y += drawSection(ctx, state, y, drawSuggestionTime);
     if (state.warning) y += drawSection(ctx, state, y, drawWarning);
     if (state.hoveredCell) y += drawSection(ctx, state, y, drawCellInfo);
+    if (state.liveSearch) y += drawSection(ctx, state, y, drawLiveSearch);
     if (state.debugSearch) drawSection(ctx, state, y, drawDebug);
 }

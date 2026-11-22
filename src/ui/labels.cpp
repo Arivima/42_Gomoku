@@ -54,6 +54,12 @@ std::string duration(float ms) {
     return out.str();
 }
 
+std::string number(long long value) {
+    std::string digits = std::to_string(value);
+    for (int i = static_cast<int>(digits.size()) - 3; i > (value < 0 ? 1 : 0); i -= 3) digits.insert(i, " ");
+    return digits;
+}
+
 std::string failReason(MoveFailReason reason) {
     switch (reason) {
         case MoveFailReason::OCCUPIED:

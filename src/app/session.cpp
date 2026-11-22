@@ -1,6 +1,8 @@
 #include "app/session.hpp"
 
-#include <chrono>
+Session::~Session() {
+    if (m_progress) m_progress->stop = true;
+}
 
 void Session::start(const GameConfig& config) {
     m_config = config;
@@ -58,10 +60,11 @@ MoveResult Session::play(Position pos) {
     return result;
 }
 
-// A search still running for the old position is not cancelled: its result is dropped when collected.
+// A search still running for the old position is told to stop; its result is dropped when collected.
 void Session::onPositionChanged() {
     ++m_positionVersion;
     m_analysis.reset();
+    if (m_progress) m_progress->stop = true;
 
     m_hints = {};
     if (m_game.isGameOver()) return;
@@ -79,13 +82,25 @@ void Session::collectSearch() {
     if (search.positionVersion == m_positionVersion) m_analysis = std::move(search);
 }
 
+std::optional<Session::LiveSearch> Session::getLiveSearch() const {
+    if (!isSearching() || m_searchVersion != m_positionVersion) return std::nullopt;
+    const SearchProgress& p = *m_progress;
+    std::optional<MoveScore> best;
+    if (const int index = p.bestIndex; index >= 0) best = MoveScore{ALL_POSITIONS[index], p.bestScore};
+    const float ms = std::chrono::duration<float, std::milli>(Clock::now() - m_searchStart).count();
+    return LiveSearch{ms, p.depth, p.nodes, best};
+}
+
 // The search works on copies, so the game can change while it runs.
 void Session::startSearch() {
+    m_progress = std::make_shared<SearchProgress>();
+    m_searchVersion = m_positionVersion;
+    m_searchStart = Clock::now();
     m_search = std::async(std::launch::async, [ai = m_ai, board = m_game.getBoard(), player = m_game.getCurrentPlayer(),
-                                               version = m_positionVersion] {
-        const auto start = std::chrono::steady_clock::now();
-        MoveScores scores = ai.scoreMoves(board, player);
-        const float ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
-        return Search{version, {std::move(scores), ms, ai.searchDepth()}};
+                                               version = m_positionVersion, progress = m_progress] {
+        const auto start = Clock::now();
+        MoveScores scores = ai.scoreMoves(board, player, *progress);
+        const float ms = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
+        return Search{version, {std::move(scores), ms, progress->depth, progress->nodes}};
     });
 }

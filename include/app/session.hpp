@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <future>
+#include <memory>
 #include <optional>
 
 #include "ai/ai_engine.hpp"
@@ -15,11 +17,20 @@
 // serves the AI's move and the coach/debug views: one search per position, at most one at a time.
 class Session {
 public:
-    // One finished AI search: the scored moves, how long it took and how deep it went.
+    // One finished AI search: the scored moves, how long it took, how deep it went, how many positions it evaluated.
     struct SearchResult {
         MoveScores scores;
         float ms = 0.f;
         int depth = 0;
+        long long nodes = 0;
+    };
+
+    // Snapshot of the search running on the current position (debug view, refreshed every frame).
+    struct LiveSearch {
+        float ms;
+        int depth;
+        long long nodes;
+        std::optional<MoveScore> best;  // best move found so far
     };
 
     // Board hints of the current position, computed once per position.
@@ -28,6 +39,8 @@ public:
         std::vector<Position> threats;          // (coach)
         std::vector<Position> endgameCaptures;  // captures that answer a pending five
     };
+
+    ~Session();  // stops the running search instead of waiting for it
 
     void start(const GameConfig& config);
 
@@ -55,12 +68,17 @@ public:
     // Search of the current position (every legal move scored); nullptr until it is done.
     const SearchResult* getAnalysis() const { return m_analysis ? &m_analysis->result : nullptr; }
 
+    // Progress of the search of the current position while it runs.
+    std::optional<LiveSearch> getLiveSearch() const;
+
     const PositionHints& getHints() const { return m_hints; }
 
     // The search the AI played its last move from (debug view); nullptr before its first move.
     const SearchResult* getLastAiSearch() const { return m_lastAiSearch ? &*m_lastAiSearch : nullptr; }
 
 private:
+    using Clock = std::chrono::steady_clock;
+
     struct Search {
         int positionVersion;
         SearchResult result;
@@ -70,8 +88,11 @@ private:
     Game m_game;
     AiEngine m_ai;
     AiStatsAccumulator m_aiStats;
-    int m_positionVersion = 0;         // bumped whenever the position changes
-    std::future<Search> m_search;      // running search, if any
+    int m_positionVersion = 0;                   // bumped whenever the position changes
+    std::future<Search> m_search;                // running search, if any
+    std::shared_ptr<SearchProgress> m_progress;  // its progress, shared with the search thread
+    int m_searchVersion = 0;                     // position it searches
+    Clock::time_point m_searchStart;
     std::optional<Search> m_analysis;  // finished search of the current position
     std::optional<SearchResult> m_lastAiSearch;
     PositionHints m_hints;

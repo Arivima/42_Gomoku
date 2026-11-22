@@ -38,11 +38,17 @@ int scoreCell(const Board& board, Position pos, Player player) {
 
 }  // namespace
 
-MoveScores AiEngine::scoreMoves(const Board& board, Player player) const {
+MoveScores AiEngine::scoreMoves(const Board& board, Player player, SearchProgress& progress) const {
+    progress.depth = 1;
     MoveScores scores;
-    for (Position pos : ALL_POSITIONS)
-        if (Rules::checkMove(board, pos, player) == MoveFailReason::NONE)
-            scores.push_back({pos, scoreCell(board, pos, player)});
+    for (Position pos : ALL_POSITIONS) {
+        if (progress.stop) break;
+        if (Rules::checkMove(board, pos, player) != MoveFailReason::NONE) continue;
+        const int score = scoreCell(board, pos, player);
+        scores.push_back({pos, score});
+        ++progress.nodes;
+        if (scores.size() == 1 || score > progress.bestScore) progress.publishBest(pos, score);
+    }
     std::stable_sort(scores.begin(), scores.end(), byScoreDesc);
     return scores;
 }
