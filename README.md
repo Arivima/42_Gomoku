@@ -40,7 +40,7 @@ Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.
 | Exécutable `Gomoku`, Makefile avec `$(NAME)`, `all`, `clean`, `fclean`, `re`, sans relink | ✅ | `make` deux fois : la seconde fois, rien n'est recompilé |
 | Plateau 19×19 et interface graphique jouable | ✅ | Écran de démarrage, puis clic sur une intersection |
 | Partie contre l'IA | ✅ | Écran de démarrage : « Humain contre IA », choix de qui commence ; le panneau indique qui joue Noir et Blanc |
-| IA Min-Max, profondeur ≥ 10 | 🚧 | Moteur minimax en cours d'intégration (branche `mainhi`) ; le moteur actuel est provisoire (1 coup d'avance). La profondeur s'affiche dans le panneau |
+| IA Min-Max, profondeur ≥ 10 | ✅ | Negamax avec élagage alpha-bêta, approfondi coup par coup jusqu'à 10 (voir « Comment l'IA réfléchit »). La profondeur atteinte s'affiche dans le panneau à chaque coup ; elle est plus faible quand le coup est forcé ou la partie déjà décidée |
 | Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Temps de réflexion de l'IA » : dernier, min, max, moyenne ; la moyenne passe en rouge au-delà de 500 ms |
 | Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, cercles verts = coups suggérés (ceux à 10 % ou moins du meilleur score, 5 au plus), temps de calcul affiché |
 | Victoire par alignement de 5 pierres ou plus | ✅ | En fin de partie, l'alignement gagnant est entouré en bleu |
@@ -48,8 +48,8 @@ Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.
 | Victoire à 10 pierres capturées | ✅ | Panneau « Captures » : `n / 10` pour chaque joueur |
 | Capture de fin de partie (casser un alignement, ou gagner si 4 paires déjà perdues) | ✅ | L'alignement menacé et les coups qui le cassent sont entourés en violet, un encadré explique qui doit jouer quoi |
 | Double-trois interdit (sauf s'il capture) | ✅ | Coup refusé avec la popup « Double-trois interdit » ; avec le coach, ces cases sont entourées en rouge |
-| Le programme ne plante pas | ✅ | 100 tests unitaires (`make test`) sur les règles, l'IA et le déroulé de partie |
-| Processus de debug du raisonnement de l'IA pendant qu'elle réfléchit (recommandé) | ✅ | Touche `D` : pendant la recherche, profondeur, positions évaluées et meilleur coup provisoire en direct ; ensuite heat map des scores, top 5 classé, temps, profondeur et positions évaluées |
+| Le programme ne plante pas | ✅ | 164 tests unitaires (`make test`) sur les règles, l'IA et le déroulé de partie |
+| Processus de debug du raisonnement de l'IA pendant qu'elle réfléchit (recommandé) | ✅ | Touche `D` : pendant la recherche, profondeur, positions évaluées et meilleur coup provisoire en direct ; ensuite la ligne de jeu prévue (pierres numérotées), la heat map des coups étudiés, le top 5 classé, temps, profondeur et positions évaluées |
 
 ### Bonus
 
@@ -101,17 +101,34 @@ Quand une popup est ouverte, n'importe quelle touche ou un clic la ferme (sauf h
 | Cercle orange | Menace (trois ou quatre ouverts adverses, paire capturable) | Coach |
 | Cercle rouge | Double-trois interdit pour le joueur courant | Coach |
 | Carré rouge | Zone où la deuxième pierre noire est interdite | Ouverture Pro, 3e coup |
-| Pastilles bleu → rouge | Score de chaque coup dans la recherche de l'IA | Debug |
+| Pastilles bleu → rouge | Coups étudiés par l'IA, du moins bon au meilleur | Debug |
+| Pierres translucides numérotées | Ligne de jeu prévue par l'IA : son coup, la réponse attendue, etc. | Debug |
 | Badges dorés 1 à 5 | Meilleurs coups de l'IA, classés | Debug |
 
 ---
+
+## Comment l'IA réfléchit
+
+Le code est dans `src/ai/`, une brique par fichier.
+
+| Brique | Fichier | Idée |
+|--------|---------|------|
+| Plateau de recherche | `search_board` | Un plateau fait pour poser et reprendre une pierre des centaines de milliers de fois par seconde : bordure de « murs » autour de la grille, captures incluses, retour arrière exact |
+| Heuristique | `search_board` | Un alignement de 5 tient dans une fenêtre de 5 cases. Chaque fenêtre qui ne contient qu'une couleur est un 5 encore possible, et vaut 1, 6, 40 ou 250 points selon qu'elle contient 1, 2, 3 ou 4 pierres. Un trois ouvert tient dans plus de fenêtres qu'un trois bloqué : l'ouverture compte sans cas particulier. S'y ajoutent les paires capturées. Le total est tenu à jour à chaque pierre : seules les 4 lignes qui passent par la case sont recalculées |
+| Min-Max | `search` | Negamax : une position vaut, pour le joueur au trait, le meilleur de « moins la valeur après chacun de ses coups ». L'élagage alpha-bêta abandonne un coup dès qu'il est prouvé moins bon qu'un autre déjà trouvé. Les fins de partie sont celles du sujet : 5 alignés, 10 pierres capturées, capture de fin |
+| Choix des coups | `move_generator` | Chaque coup candidat est noté (ce qu'il construit, ce qu'il bloque, ce qu'il capture) et les meilleurs sont essayés d'abord. Face à une menace, seules les réponses qui ne perdent pas sur-le-champ sont gardées : gagner tout de suite, bloquer un quatre, répondre à un trois ouvert |
+| Approfondissement | `search` | La recherche regarde 1 coup devant, puis 2, puis 3… jusqu'à 10, chaque passe donnant à la suivante le meilleur coup à essayer en premier. Elle s'arrête si le budget de 400 ms ne suffit pas pour la passe suivante : il reste toujours une réponse complète |
+| Mémoire | `transposition_table` | Une même position revient par plusieurs ordres de coups. Son résultat est rangé sous un hash Zobrist (un XOR par pierre posée) et réutilisé |
+
+Mesure sur 4 parties IA contre IA (144 coups) : 69 ms par coup en moyenne, 400 ms au pire, profondeur 10
+atteinte sauf sur 4 coups de début de partie.
 
 ## Architecture
 
 ```
 include/ et src/
 ├── core/        Règles, sans SFML : Board (grille + captures), Rules (fonctions pures), Game (tour, statut, undo/redo)
-├── ai/          AiEngine::scoreMoves() → liste {position, score} ; bestMove(), selectSuggestions()
+├── ai/          IA Min-Max : SearchBoard, generateMoves(), Search, TranspositionTable ; AiEngine::search() → coups notés + ligne prévue
 ├── app/         Session (déroulé de partie, recherche IA en arrière-plan), GomokuApp (fenêtre, boucle, entrées)
 ├── ui/          UIState (instantané d'une frame), libellés, palette
 └── rendering/   Rendu SFML : plateau, panneau, barre du bas, popups, écran de démarrage

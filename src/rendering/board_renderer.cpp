@@ -65,21 +65,16 @@ sf::Color mix(sf::Color a, sf::Color b, float t) {
     return {channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), channel(a.a, b.a)};
 }
 
-// Debug: every scored move as a dot from blue (low score) to red (high score),
-// and the best candidates as numbered badges.
+// Debug: every scored move as a dot from red (best) to blue (worst), by rank rather than by score
+// (a winning score would flatten every other one), and the best candidates as numbered badges.
 void drawHeatMap(const RenderContext& ctx, const UIState& state) {
     if (state.heatMap.empty()) return;
-    const auto [lowest, highest] =
-        std::minmax_element(state.heatMap.begin(), state.heatMap.end(),
-                            [](const MoveScore& a, const MoveScore& b) { return a.score < b.score; });
-    const float range = static_cast<float>(highest->score - lowest->score);
-
     ShapeBatch shapes;
-    if (range > 0.f) {
-        for (const MoveScore& s : state.heatMap) {
-            const float t = static_cast<float>(s.score - lowest->score) / range;
-            shapes.disc(boardToScreen(s.pos), HEAT_DOT_RADIUS, mix(ctx.palette.heatLow, ctx.palette.heatHigh, t));
-        }
+    const float last = static_cast<float>(state.heatMap.size() - 1);
+    for (std::size_t rank = 0; rank < state.heatMap.size(); ++rank) {
+        const float t = last > 0.f ? 1.f - static_cast<float>(rank) / last : 1.f;
+        shapes.disc(boardToScreen(state.heatMap[rank].pos), HEAT_DOT_RADIUS,
+                    mix(ctx.palette.heatLow, ctx.palette.heatHigh, t));
     }
     for (const MoveScore& candidate : state.topCandidates)
         shapes.disc(boardToScreen(candidate.pos), BADGE_RADIUS, ctx.palette.candidateBadge);
