@@ -27,8 +27,9 @@ public:
     Search(const Board& board, Player toMove, SearchProgress& progress, TranspositionTable& table);
 
     // Moves looked at in each position: more near the root, where a mistake costs the most.
+    // The root also considers cells two away from a stone; deeper, only those next to one.
     static constexpr int ROOT_WIDTH = 16;
-    static constexpr int widthAt(int ply) { return ply <= 2 ? 10 : 6; }
+    static constexpr int widthAt(int ply) { return ply <= 2 ? 10 : 5; }
 
     // The best legal moves, best first, searched as deep as `limits` allow.
     MoveScores run(SearchLimits limits);

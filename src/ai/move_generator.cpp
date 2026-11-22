@@ -42,16 +42,20 @@ MoveRating rateMove(const SearchBoard& board, int index, int color) {
         while (back < REACH && board.at(index - (back + 1) * step) != SearchBoard::WALL) ++back;
         while (forward < REACH && board.at(index + (forward + 1) * step) != SearchBoard::WALL) ++forward;
 
+        // Stones of each color in the window [first, first + 4], slid one cell at a time.
         Shape mine, theirs;
-        for (int first = -back; first + REACH <= forward; ++first) {  // window [first, first + 4], holding 0
-            int own = 0, other = 0;
-            for (int i = first; i <= first + REACH; ++i) {
-                const int cell = board.at(index + i * step);
-                own += (cell == color);
-                other += (cell == opponent);
-            }
+        int own = 0, other = 0;
+        const auto count = [&](int offset, int sign) {
+            const int cell = board.at(index + offset * step);
+            own += sign * (cell == color);
+            other += sign * (cell == opponent);
+        };
+        for (int i = -back; i < -back + REACH && i <= forward; ++i) count(i, 1);
+        for (int first = -back; first + REACH <= forward; ++first) {
+            count(first + REACH, 1);
             if (other == 0) mine.add(own);
             if (own == 0) theirs.add(other);
+            count(first, -1);
         }
 
         if (mine.stones == 4)
@@ -75,12 +79,13 @@ MoveRating rateMove(const SearchBoard& board, int index, int color) {
     return rating;
 }
 
-void generateMoves(const SearchBoard& board, int color, int width, bool capturesOnly, MoveList& out) {
+void generateMoves(const SearchBoard& board, int color, int width, bool adjacentOnly, bool capturesOnly,
+                   MoveList& out) {
     std::array<MoveRating, Gomoku::CELL_COUNT> ratings;
     bool anyWin = false, anyBlockFive = false, anyBlockOpenFour = false;
     out.count = 0;
     for (int index = 0; index < SearchBoard::CELL_COUNT; ++index) {
-        if (!board.isCandidate(index)) continue;
+        if (!board.isCandidate(index, adjacentOnly)) continue;
         const MoveRating rating = rateMove(board, index, color);
         if (capturesOnly && !rating.captures) continue;
         anyWin |= rating.wins;

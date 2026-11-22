@@ -52,8 +52,11 @@ public:
 
     int at(int index) const { return m_cells[index]; }
     int captures(int color) const { return m_captures[color]; }  // stones captured by `color`
-    // An empty cell near a stone: the only moves the search considers.
-    bool isCandidate(int index) const { return m_cells[index] == EMPTY && m_near[index] > 0; }
+    // An empty cell near a stone: the only moves the search considers. Within CANDIDATE_REACH of
+    // a stone, or only right next to one (`adjacentOnly`: far fewer cells, for the deep positions).
+    bool isCandidate(int index, bool adjacentOnly = false) const {
+        return m_cells[index] == EMPTY && (adjacentOnly ? m_adjacent : m_near)[index] > 0;
+    }
 
     // Pairs `color` would capture by playing `index`.
     int countCapturedPairs(int index, int color) const;
@@ -74,10 +77,11 @@ public:
 
 private:
     std::array<std::uint8_t, CELL_COUNT> m_cells;
-    std::array<std::uint8_t, CELL_COUNT> m_near{};  // stones within CANDIDATE_REACH of each cell
-    std::array<int, 3> m_captures{};                // indexed by color
-    std::array<LineValue, 112> m_lines{};           // 19 rows, 19 columns, 37 + 37 diagonals
-    LineValue m_total;                              // their sum
+    std::array<std::uint8_t, CELL_COUNT> m_near{};      // stones within CANDIDATE_REACH of each cell
+    std::array<std::uint8_t, CELL_COUNT> m_adjacent{};  // stones right next to each cell
+    std::array<int, 3> m_captures{};                    // indexed by color
+    std::array<LineValue, 112> m_lines{};               // 19 rows, 19 columns, 37 + 37 diagonals
+    LineValue m_total;                                  // their sum
     std::uint64_t m_hash = 0;
 
     void put(int index, int color);

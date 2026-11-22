@@ -43,5 +43,6 @@ struct MoveRating {
 MoveRating rateMove(const SearchBoard& board, int index, int color);
 
 // The moves worth searching for `color`, best first, at most `width` of them.
+// `adjacentOnly`: only the cells right next to a stone are considered.
 // `capturesOnly`: the opponent has aligned five, only captures are allowed (endgame capture rule).
-void generateMoves(const SearchBoard& board, int color, int width, bool capturesOnly, MoveList& out);
+void generateMoves(const SearchBoard& board, int color, int width, bool adjacentOnly, bool capturesOnly, MoveList& out);

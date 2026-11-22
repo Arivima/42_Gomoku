@@ -113,7 +113,7 @@ MoveList Search::legalRootMoves() const {
     const int color = SearchBoard::colorOf(m_player);
     MoveList moves;
     for (int width : {ROOT_WIDTH, Gomoku::CELL_COUNT}) {
-        generateMoves(m_board, color, width, m_board.hasFive(SearchBoard::opponentOf(color)), moves);
+        generateMoves(m_board, color, width, false, m_board.hasFive(SearchBoard::opponentOf(color)), moves);
         const auto illegal = [&](const RatedMove& move) {
             return Rules::checkMove(m_rootBoard, SearchBoard::positionOf(move.index), m_player) != MoveFailReason::NONE;
         };
@@ -155,7 +155,7 @@ int Search::negamax(int depth, int ply, int alpha, int beta, int color) {
     }
 
     MoveList moves;
-    generateMoves(m_board, color, widthAt(ply), mustCapture, moves);
+    generateMoves(m_board, color, widthAt(ply), true, mustCapture, moves);
     if (moves.count == 0) return mustCapture ? ply - WIN : 0;  // no saving capture: lost; nowhere to play: draw
     if (RatedMove* known = std::find_if(moves.moves.begin(), moves.moves.begin() + moves.count,
                                         [&](const RatedMove& m) { return m.index == knownBest; });

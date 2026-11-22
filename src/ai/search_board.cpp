@@ -1,6 +1,7 @@
 #include "ai/search_board.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <random>
 
 namespace {
@@ -178,6 +179,10 @@ SearchBoard::LineValue SearchBoard::scanLine(int line) const {
 void SearchBoard::addNear(int index, int delta) {
     const int x = index % WIDTH, y = index / WIDTH;
     for (int ny = std::max(1, y - CANDIDATE_REACH); ny <= std::min(WIDTH - 2, y + CANDIDATE_REACH); ++ny)
-        for (int nx = std::max(1, x - CANDIDATE_REACH); nx <= std::min(WIDTH - 2, x + CANDIDATE_REACH); ++nx)
-            m_near[ny * WIDTH + nx] = static_cast<std::uint8_t>(m_near[ny * WIDTH + nx] + delta);
+        for (int nx = std::max(1, x - CANDIDATE_REACH); nx <= std::min(WIDTH - 2, x + CANDIDATE_REACH); ++nx) {
+            const int cell = ny * WIDTH + nx;
+            m_near[cell] = static_cast<std::uint8_t>(m_near[cell] + delta);
+            if (std::abs(nx - x) <= 1 && std::abs(ny - y) <= 1)
+                m_adjacent[cell] = static_cast<std::uint8_t>(m_adjacent[cell] + delta);
+        }
 }

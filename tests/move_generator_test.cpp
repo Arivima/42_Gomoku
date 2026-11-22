@@ -24,7 +24,7 @@ SearchBoard boardWith(std::initializer_list<Position> black, std::initializer_li
 
 MoveList generate(const SearchBoard& board, int color, int width = ALL, bool capturesOnly = false) {
     MoveList moves;
-    generateMoves(board, color, width, capturesOnly, moves);
+    generateMoves(board, color, width, false, capturesOnly, moves);
     return moves;
 }
 
@@ -97,4 +97,14 @@ TEST(MoveGeneratorTest, AWinIsNotForcedWhenACaptureCouldAnswerIt) {
 
     EXPECT_GT(moves.count, 1);
     EXPECT_EQ(moves.moves[0].index, at(9, 9));
+}
+
+TEST(MoveGeneratorTest, AdjacentOnlyLooksAtFewerCells) {
+    const SearchBoard board = boardWith({{9, 9}}, {});
+    MoveList wide, narrow;
+    generateMoves(board, W, ALL, false, false, wide);
+    generateMoves(board, W, ALL, true, false, narrow);
+
+    EXPECT_EQ(wide.count, 24);
+    EXPECT_EQ(narrow.count, 8);
 }
