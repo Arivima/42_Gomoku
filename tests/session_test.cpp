@@ -167,6 +167,19 @@ TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
     EXPECT_EQ(session.getGame().getCurrentPlayer(), Player::BLACK);
 }
 
+// With nothing to undo or redo, the analysis of the position is kept, not searched again.
+TEST(SessionTest, UndoAndRedoWithNothingToDoKeepTheAnalysis) {
+    Session session(FAST);
+    session.start(GameConfig{});
+    const Session::SearchResult* analysis = waitForAnalysis(session);
+    ASSERT_NE(analysis, nullptr);
+
+    session.undo();
+    session.redo();
+
+    EXPECT_EQ(session.getAnalysis(), analysis);
+}
+
 TEST(SessionTest, UndoBetweenHumansIsOneMove) {
     Session session(FAST);
     session.start(GameConfig{});

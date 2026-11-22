@@ -104,6 +104,8 @@ private:
     PositionHints m_hints;
 
     MoveResult play(Position pos);
+    template <typename Step>
+    void stepThroughHistory(Step step);
     void onPositionChanged();
     void collectSearch();
     void startSearch();

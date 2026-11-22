@@ -22,17 +22,23 @@ std::optional<MoveResult> Session::playHuman(Position pos) {
 bool Session::chooseColor(ColorChoice choice) { return !isAiTurn() && m_game.choose(choice); }
 
 void Session::undo() {
-    while (m_game.undoMove()) {
-        if (m_config.mode != GameMode::HUMAN_VS_AI || !isAiTurn()) break;
-    }
-    m_lastAiSearch.reset();
-    onPositionChanged();
+    stepThroughHistory([&] { return m_game.undoMove(); });
 }
 
 void Session::redo() {
-    while (m_game.redoMove()) {
+    stepThroughHistory([&] { return m_game.redoMove(); });
+}
+
+// Undoes or redoes one step; against the AI, as many as it takes to be back on the human's turn.
+// Nothing to undo or redo: the position, its search and its hints are left alone.
+template <typename Step>
+void Session::stepThroughHistory(Step step) {
+    bool moved = false;
+    while (step()) {
+        moved = true;
         if (m_config.mode != GameMode::HUMAN_VS_AI || !isAiTurn()) break;
     }
+    if (!moved) return;
     m_lastAiSearch.reset();
     onPositionChanged();
 }
