@@ -27,12 +27,29 @@ TEST(MoveSelectionTest, TopMoves_FewerThanRequested) {
     EXPECT_EQ(topMoves(scores, 5).size(), 1u);
 }
 
-TEST(MoveSelectionTest, SelectSuggestions_KeepsThreeBest) {
-    const MoveScores scores{{{0, 0}, 1}, {{1, 0}, 9}, {{2, 0}, 5}, {{3, 0}, 7}, {{4, 0}, 3}};
+TEST(MoveSelectionTest, SelectSuggestions_WithinTenPercentOfTheBest) {
+    const MoveScores scores{{{0, 0}, 89}, {{1, 0}, 100}, {{2, 0}, 91}, {{3, 0}, 50}, {{4, 0}, 95}};
     auto suggestions = selectSuggestions(scores);
     ASSERT_EQ(suggestions.size(), 3u);
-    EXPECT_EQ(suggestions[0].score, 9);
-    EXPECT_EQ(suggestions[2].score, 5);
+    EXPECT_EQ(suggestions[0].score, 100);
+    EXPECT_EQ(suggestions[2].score, 91);
+}
+
+TEST(MoveSelectionTest, SelectSuggestions_AtMostFive) {
+    const MoveScores scores(8, MoveScore{{0, 0}, 42});
+    EXPECT_EQ(selectSuggestions(scores).size(), SUGGESTION_MAX);
+}
+
+TEST(MoveSelectionTest, SelectSuggestions_NegativeScores) {
+    const MoveScores scores{{{0, 0}, -100}, {{1, 0}, -111}, {{2, 0}, -105}};
+    auto suggestions = selectSuggestions(scores);
+    ASSERT_EQ(suggestions.size(), 2u);
+    EXPECT_EQ(suggestions[1].score, -105);
+}
+
+TEST(MoveSelectionTest, SelectSuggestions_AlwaysTheBestOne) {
+    EXPECT_EQ(selectSuggestions({{{0, 0}, 0}, {{1, 0}, -1}}).size(), 1u);
+    EXPECT_TRUE(selectSuggestions({}).empty());
 }
 
 TEST(AiEngineTest, ScoresOnlyLegalMoves) {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include "core/rules.hpp"
 
@@ -10,7 +11,6 @@ namespace {
 constexpr int WEIGHT_ATTACK = 10;
 constexpr int WEIGHT_DEFENSE = 14;  // slightly above attack to favour blocking
 constexpr float WEIGHT_CENTER = 1.5f;
-constexpr std::size_t SUGGESTION_COUNT = 3;
 
 bool byScoreDesc(const MoveScore& a, const MoveScore& b) { return a.score > b.score; }
 
@@ -68,4 +68,12 @@ MoveScores topMoves(const MoveScores& scores, std::size_t count) {
     return best;
 }
 
-MoveScores selectSuggestions(const MoveScores& scores) { return topMoves(scores, SUGGESTION_COUNT); }
+MoveScores selectSuggestions(const MoveScores& scores) {
+    MoveScores suggestions = topMoves(scores, SUGGESTION_MAX);
+    if (suggestions.empty()) return suggestions;
+    const long long best = suggestions.front().score;
+    const long long margin = std::abs(best) * SUGGESTION_MARGIN_PERCENT / 100;
+    const auto tooFar = [&](const MoveScore& move) { return best - move.score > margin; };
+    suggestions.erase(std::find_if(suggestions.begin(), suggestions.end(), tooFar), suggestions.end());
+    return suggestions;
+}

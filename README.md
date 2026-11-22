@@ -42,7 +42,7 @@ Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.
 | Partie contre l'IA | ✅ | Écran de démarrage : « Humain contre IA », choix de qui commence |
 | IA Min-Max, profondeur ≥ 10 | 🚧 | Moteur minimax en cours d'intégration (branche `mainhi`) ; le moteur actuel est provisoire (1 coup d'avance). La profondeur s'affiche dans le panneau |
 | Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Temps de réflexion de l'IA » : dernier, min, max, moyenne ; la moyenne passe en rouge au-delà de 500 ms |
-| Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, cercles verts = coups suggérés, temps de calcul affiché |
+| Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, cercles verts = coups suggérés (ceux à 10 % ou moins du meilleur score, 5 au plus), temps de calcul affiché |
 | Victoire par alignement de 5 pierres ou plus | ✅ | En fin de partie, l'alignement gagnant est entouré en bleu |
 | Captures de paires (et seulement de paires) | ✅ | Une croix rouge marque les pierres capturées ; l'historique (`H`) liste les cases prises |
 | Victoire à 10 pierres capturées | ✅ | Panneau « Captures » : `n / 10` pour chaque joueur |
@@ -96,7 +96,7 @@ Quand une popup est ouverte, n'importe quelle touche ou un clic la ferme (sauf h
 | Cercle bleu | Alignement gagnant | Fin de partie |
 | Croix rouge | Pierre capturée au dernier coup | Après une capture |
 | Cercle violet | Alignement qui peut encore être cassé, et cases qui le cassent | Capture de fin de partie |
-| Cercle vert | Coup suggéré | Coach |
+| Cercle vert | Coup suggéré : à 10 % ou moins du meilleur score de l'IA (5 au plus) | Coach |
 | Cercle orange | Menace (trois ou quatre ouverts adverses, paire capturable) | Coach |
 | Cercle rouge | Double-trois interdit pour le joueur courant | Coach |
 | Pastilles bleu → rouge | Score de chaque coup dans la recherche de l'IA | Debug |

@@ -43,6 +43,8 @@ std::optional<Position> bestMove(const MoveScores& scores);
 // The `count` best moves, best first.
 MoveScores topMoves(const MoveScores& scores, std::size_t count);
 
-// The moves the coach suggests, best first.
-// For now the 3 best. Later: keep the moves above the first significant drop in score.
+// The moves the coach suggests, best first: those within SUGGESTION_MARGIN_PERCENT of the best score
+// (measured on |best|, so it works whatever the engine's scale), at most SUGGESTION_MAX.
+inline constexpr int SUGGESTION_MARGIN_PERCENT = 10;
+inline constexpr std::size_t SUGGESTION_MAX = 5;
 MoveScores selectSuggestions(const MoveScores& scores);
