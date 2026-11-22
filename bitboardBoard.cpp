@@ -13,7 +13,7 @@ void initializeZobristTable()
 {
     zobristTablePlayer[0] = ((unsigned long long)rand() << 32) | rand();
     zobristTablePlayer[1] = ((unsigned long long)rand() << 32) | rand();
-    srand(time(NULL)); // Seed for randomness
+    srand(time(NULL));
     for (int i = 0; i < PIECE_TYPES; ++i)
     {
         for (int j = 0; j < BOARD_SIZE; ++j)
@@ -595,7 +595,6 @@ public:
         totalHeristic = res.heuristicSet return res;
     }
 
-    // void unsetPiece(bool myColor, int x, int y, std::uint8_t captures, std::uint8_t around)
     void unsetPiece(SetPieceResult prevPiece)
     {
         nbUnsetPiece++;
