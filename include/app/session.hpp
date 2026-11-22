@@ -35,6 +35,9 @@ public:
     // its search is done. Returns the result of that move.
     std::optional<MoveResult> update(bool wantAnalysis);
 
+    // True while update() still has something to do: a search to start, or one running.
+    bool hasPendingWork(bool wantAnalysis) const { return isSearching() || needsSearch(wantAnalysis); }
+
     bool isAiTurn() const;
     bool isSearching() const { return m_search.valid(); }
     const Game& getGame() const { return m_game; }
@@ -70,5 +73,6 @@ private:
     void onPositionChanged();
     void collectSearch();
     void startSearch();
+    bool needsSearch(bool wantAnalysis) const;
     bool isHumanVsAi() const { return m_config.mode == GameMode::HUMAN_VS_AI; }
 };

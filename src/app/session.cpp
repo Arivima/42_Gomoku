@@ -33,8 +33,7 @@ void Session::redo() {
 
 std::optional<MoveResult> Session::update(bool wantAnalysis) {
     collectSearch();
-    const bool needed = isAiTurn() || (wantAnalysis && !m_game.isGameOver());
-    if (needed && !m_analysis && !m_search.valid()) startSearch();
+    if (needsSearch(wantAnalysis) && !isSearching()) startSearch();
     if (!isAiTurn() || !m_analysis) return std::nullopt;
 
     const std::optional<Position> move = bestMove(m_analysis->scores);
@@ -42,6 +41,10 @@ std::optional<MoveResult> Session::update(bool wantAnalysis) {
     m_aiStats.record(m_analysis->ms, m_ai.searchDepth());
     m_lastAiSearch = m_analysis->scores;
     return play(*move);
+}
+
+bool Session::needsSearch(bool wantAnalysis) const {
+    return !m_analysis && (isAiTurn() || (wantAnalysis && !m_game.isGameOver()));
 }
 
 bool Session::isAiTurn() const {

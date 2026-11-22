@@ -26,29 +26,32 @@ GomokuApp::GomokuApp()
 
 void GomokuApp::run() {
     while (m_window.isOpen()) {
-        processEvents();
         update();
         render();
+        processEvents();  // sleeps until the next event when idle
     }
 }
 
 // ── Input ────────────────────────────────────────────────────────────────────
 
+// With nothing to compute, sleep until the next event instead of redrawing 60 times per second.
 void GomokuApp::processEvents() {
-    while (const std::optional event = m_window.pollEvent()) {
-        if (event->is<sf::Event::Closed>()) {
-            m_window.close();
-            return;
-        }
-        if (const auto* resized = event->getIf<sf::Event::Resized>())
-            keepAspectRatio(resized->size);
-        else if (m_onStartScreen)
-            handleStartScreenEvent(*event);
-        else if (m_view.popup != Popup::NONE)
-            handlePopupEvent(*event);
-        else
-            handleGameEvent(*event);
-    }
+    if (!hasPendingWork())
+        if (const std::optional event = m_window.waitEvent()) handleEvent(*event);
+    while (const std::optional event = m_window.pollEvent()) handleEvent(*event);
+}
+
+void GomokuApp::handleEvent(const sf::Event& event) {
+    if (event.is<sf::Event::Closed>())
+        m_window.close();
+    else if (const auto* resized = event.getIf<sf::Event::Resized>())
+        keepAspectRatio(resized->size);
+    else if (m_onStartScreen)
+        handleStartScreenEvent(event);
+    else if (m_view.popup != Popup::NONE)
+        handlePopupEvent(event);
+    else
+        handleGameEvent(event);
 }
 
 // The view keeps its logical size, so the window must keep its proportions.
@@ -172,12 +175,20 @@ void GomokuApp::scrollHistory(int delta) {
 
 // ── Frame ────────────────────────────────────────────────────────────────────
 
+// Against the AI, the debug view reuses the AI's own search: only the coach needs another one.
+bool GomokuApp::wantsAnalysis() const {
+    const bool humanVsAi = m_session.getConfig().mode == GameMode::HUMAN_VS_AI;
+    return m_view.coachEnabled || (m_view.debugEnabled && !humanVsAi);
+}
+
+// The game only moves on while no popup is open.
+bool GomokuApp::hasPendingWork() const {
+    return !m_onStartScreen && m_view.popup == Popup::NONE && m_session.hasPendingWork(wantsAnalysis());
+}
+
 void GomokuApp::update() {
     if (m_onStartScreen || m_view.popup != Popup::NONE) return;
-    // Against the AI, the debug view reuses the AI's own search: only the coach needs another one.
-    const bool humanVsAi = m_session.getConfig().mode == GameMode::HUMAN_VS_AI;
-    const bool wantAnalysis = m_view.coachEnabled || (m_view.debugEnabled && !humanVsAi);
-    if (const auto result = m_session.update(wantAnalysis)) showOutcome(*result);
+    if (const auto result = m_session.update(wantsAnalysis())) showOutcome(*result);
 }
 
 void GomokuApp::render() {

@@ -25,6 +25,7 @@ private:
     ViewState m_view;
 
     void processEvents();
+    void handleEvent(const sf::Event& event);
     void keepAspectRatio(sf::Vector2u size);
     void handleStartScreenEvent(const sf::Event& event);
     void handlePopupEvent(const sf::Event& event);
@@ -37,6 +38,8 @@ private:
     void setPopup(Popup popup, const std::string& message = "");
     void scrollHistory(int delta);
 
+    bool wantsAnalysis() const;
+    bool hasPendingWork() const;
     void update();
     void render();
 };
