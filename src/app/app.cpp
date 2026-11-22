@@ -193,7 +193,7 @@ void GomokuApp::update() {
 
 void GomokuApp::render() {
     m_window.clear(m_palette.boardBackground);
-    const RenderContext ctx{m_window, m_font, m_palette};
+    const RenderContext ctx{m_window, m_font, m_palette, m_disc};
 
     if (m_onStartScreen) {
         m_startScreen.draw(ctx);

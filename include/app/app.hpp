@@ -3,6 +3,7 @@
 #include <SFML/Graphics.hpp>
 
 #include "app/session.hpp"
+#include "rendering/draw_utils.hpp"
 #include "rendering/start_screen.hpp"
 #include "ui/palette.hpp"
 #include "ui/ui_state.hpp"
@@ -16,6 +17,7 @@ public:
 private:
     sf::RenderWindow m_window;
     sf::Font m_font;
+    sf::Texture m_disc = Draw::makeDiscTexture();
     Palette m_palette = Palette::dark();
     bool m_isDark = true;
 

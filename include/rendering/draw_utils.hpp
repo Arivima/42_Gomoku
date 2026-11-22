@@ -13,6 +13,21 @@ struct RenderContext {
     sf::RenderTarget& target;
     const sf::Font& font;
     const Palette& palette;
+    const sf::Texture& disc;  // white anti-aliased disc, see Draw::makeDiscTexture()
+};
+
+// Rectangles and discs drawn in a single call, in the order they were added. Hundreds of
+// separate shapes cost about 2 us each; a batch draws them all in a few microseconds.
+class ShapeBatch {
+public:
+    void rect(sf::FloatRect area, sf::Color color);
+    void disc(sf::Vector2f center, float radius, sf::Color color);
+    void stone(sf::Vector2f center, float radius, Player player, const Palette& palette);
+    void draw(const RenderContext& ctx) const;
+
+private:
+    sf::VertexArray m_vertices{sf::PrimitiveType::Triangles};
+    void quad(sf::FloatRect area, sf::FloatRect textureArea, sf::Color color);
 };
 
 // Small drawing helpers shared by the renderers.
@@ -36,12 +51,12 @@ inline void centeredText(const RenderContext& ctx, const std::string& utf8, unsi
 void rect(const RenderContext& ctx, sf::FloatRect area, sf::Color fill, sf::Color outline = sf::Color::Transparent,
           float outlineThickness = 0.f);
 
-void circle(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color fill,
-            sf::Color outline = sf::Color::Transparent, float outlineThickness = 0.f);
-
 void ring(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color color, float thickness);
 
 void stone(const RenderContext& ctx, sf::Vector2f center, float radius, Player player);
+
+// The texture behind ShapeBatch: a white disc with an anti-aliased edge, tinted when drawn.
+sf::Texture makeDiscTexture();
 
 // Darkened backdrop, then a box centred on the board with an accent bar on top. Returns the box.
 sf::FloatRect popupFrame(const RenderContext& ctx, sf::Vector2f size, sf::Color accent);
