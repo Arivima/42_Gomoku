@@ -50,27 +50,24 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
     return overlays;
 }
 
-// Debug view: against the AI, what the AI saw before its last move (no extra search);
-// between humans, the analysis of the current position.
-const MoveScores* debugScores(const Session& session) {
-    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) {
-        const Session::SearchResult* last = session.getLastAiSearch();
-        return last ? &last->scores : nullptr;
-    }
-    const Session::SearchResult* analysis = session.getAnalysis();
-    return analysis ? &analysis->scores : nullptr;
+// Debug view: against the AI, the search it played its last move from (no extra search);
+// between humans, the search of the current position.
+const Session::SearchResult* debugSearch(const Session& session) {
+    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) return session.getLastAiSearch();
+    return session.getAnalysis();
 }
 
-UIState::CellInfo buildCellInfo(const Session& session, Position pos) {
+// Legality of the hovered cell; with the debug view, also its score in the debug search.
+UIState::CellInfo buildCellInfo(const Session& session, Position pos, const Session::SearchResult* debug) {
     const MoveFailReason reason = session.getGame().checkMoveValidity(pos);
     const bool legal = (reason == MoveFailReason::NONE);
 
     std::optional<int> score;
-    if (const Session::SearchResult* analysis = session.getAnalysis())
-        for (const MoveScore& s : analysis->scores)
+    if (debug)
+        for (const MoveScore& s : debug->scores)
             if (s.pos == pos) score = s.score;
 
-    return {Labels::coord(pos), legal, legal ? "Coup autorisé" : Labels::failReason(reason), score};
+    return {Labels::coord(pos), legal, legal ? "coup autorisé" : Labels::failReason(reason), score};
 }
 
 // "capture H9 H10" when the move captured, empty otherwise.
@@ -108,9 +105,11 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.currentPlayer = game.getCurrentPlayer();
     if (view.hoverPos && board.getCell(*view.hoverPos) == Cell::EMPTY && !game.isGameOver())
         state.hoverPos = view.hoverPos;
-    if (const MoveScores* scores = debugScores(session); view.debugEnabled && scores) {
-        state.heatMap = *scores;
-        state.topCandidates = topMoves(*scores, DEBUG_CANDIDATES);
+    const Session::SearchResult* debug = view.debugEnabled ? debugSearch(session) : nullptr;
+    if (debug) {
+        state.heatMap = debug->scores;
+        state.topCandidates = topMoves(debug->scores, DEBUG_CANDIDATES);
+        state.debugSearch = UIState::SearchInfo{debug->ms, debug->depth, debug->scores.size()};
     }
 
     // Side panel
@@ -127,7 +126,8 @@ UIState buildUIState(const Session& session, const ViewState& view) {
         state.suggestionSearch = UIState::SearchInfo{analysis->ms, analysis->depth, analysis->scores.size()};
     }
     if (const auto& pending = game.getPendingWin()) state.warning = Labels::endgameWarning(pending->winner);
-    if (view.coachEnabled && state.hoverPos) state.hoveredCell = buildCellInfo(session, *state.hoverPos);
+    if ((view.coachEnabled || view.debugEnabled) && state.hoverPos)
+        state.hoveredCell = buildCellInfo(session, *state.hoverPos, debug);
 
     // Popups
     state.popup = view.popup;

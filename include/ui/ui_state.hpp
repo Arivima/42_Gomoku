@@ -40,8 +40,8 @@ struct UIState {
     struct CellInfo {
         std::string coord;
         bool isLegal = true;
-        std::string legality;  // "Legal" or "Illegal: <reason>"
-        std::optional<int> score;
+        std::string legality;      // "coup autorisé" or the refusal reason
+        std::optional<int> score;  // debug only
     };
 
     struct SearchInfo {
@@ -65,7 +65,7 @@ struct UIState {
     std::vector<Overlay> overlays;
     std::optional<Position> hoverPos;
     Player currentPlayer = Player::BLACK;
-    MoveScores heatMap;        // debug: score of every legal move
+    MoveScores heatMap;        // debug: score of every scored move
     MoveScores topCandidates;  // debug: best moves, ranked
 
     // Side panel
@@ -78,6 +78,7 @@ struct UIState {
     int whiteCaptures = 0;
     std::optional<AiStats> aiStats;              // HUMAN_VS_AI, after the first AI move
     std::optional<SearchInfo> suggestionSearch;  // HUMAN_VS_HUMAN, coach on, once the search is done
+    std::optional<SearchInfo> debugSearch;       // debug on: the search behind the heat map
     std::optional<std::string> warning;
     std::optional<CellInfo> hoveredCell;
 

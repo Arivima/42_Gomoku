@@ -34,6 +34,9 @@ constexpr float CAPTURE_DETAIL_X = 140.f;
 
 constexpr std::array<float, 4> STATS_COLUMNS = {100.f, 170.f, 240.f, 310.f};  // last, min, max, avg
 
+constexpr float DEBUG_ROW_H = 20.f;
+constexpr float DEBUG_COLUMN_W = 190.f;
+
 constexpr float WARNING_PADDING = 10.f;
 constexpr float WARNING_BODY_Y = 32.f;
 constexpr float WARNING_LINE_H = 20.f;
@@ -159,14 +162,36 @@ float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
 float drawCellInfo(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
     const UIState::CellInfo& info = *state.hoveredCell;
-    Draw::text(ctx, "Case survolée", FONT_BODY, {PANEL_X, y}, p.accent);
-    Draw::text(ctx, info.coord, FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
-    Draw::text(ctx, info.legality, FONT_SMALL, {PANEL_X, y + 2 * ROW_H},
-               info.isLegal ? p.accentActive : p.accentDanger);
-    if (info.score)
-        Draw::text(ctx, "Score : " + std::to_string(*info.score), FONT_SMALL, {PANEL_X, y + 3 * ROW_H},
+    const sf::Vector2f label =
+        Draw::anchoredText(ctx, "Case " + info.coord + " : ", FONT_BODY, {PANEL_X, y + 2.f}, p.text, {0.f, 0.f});
+    Draw::anchoredText(ctx, info.legality, FONT_BODY, {PANEL_X + label.x + 4.f, y + 2.f},
+                       info.isLegal ? p.accentActive : p.accentDanger, {0.f, 0.f});
+    if (!info.score) return ROW_H;
+    Draw::text(ctx, "Score IA : " + std::to_string(*info.score), FONT_SMALL, {PANEL_X, y + ROW_H}, p.textSecondary);
+    return 2 * ROW_H;
+}
+
+// Debug: the search behind the heat map, and its best moves in two columns ("1.  J8   score 420").
+float drawDebug(const RenderContext& ctx, const UIState& state, float y) {
+    const Palette& p = ctx.palette;
+    const UIState::SearchInfo& search = *state.debugSearch;
+    const bool humanVsAi = state.config.mode == GameMode::HUMAN_VS_AI;
+    Draw::text(ctx, humanVsAi ? "Debug  ·  recherche du dernier coup de l'IA" : "Debug  ·  recherche de la position",
+               FONT_BODY, {PANEL_X, y}, p.accent);
+    Draw::text(ctx,
+               Labels::duration(search.ms) + "  ·  profondeur " + std::to_string(search.depth) + "  ·  " +
+                   std::to_string(search.evaluated) + " coups évalués",
+               FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
+
+    for (std::size_t rank = 0; rank < state.topCandidates.size(); ++rank) {
+        const MoveScore& move = state.topCandidates[rank];
+        const sf::Vector2f pos{PANEL_X + (rank % 2) * DEBUG_COLUMN_W, y + 2 * ROW_H + (rank / 2) * DEBUG_ROW_H};
+        Draw::text(ctx, std::to_string(rank + 1) + ".  " + Labels::coord(move.pos), FONT_SMALL, pos, p.text);
+        Draw::text(ctx, "score " + std::to_string(move.score), FONT_SMALL, pos + sf::Vector2f{60.f, 0.f},
                    p.textSecondary);
-    return 4 * ROW_H;
+    }
+    const std::size_t rows = (state.topCandidates.size() + 1) / 2;
+    return 2 * ROW_H + rows * DEBUG_ROW_H;
 }
 
 }  // namespace
@@ -184,5 +209,6 @@ void drawPanel(const RenderContext& ctx, const UIState& state) {
     if (state.config.mode == GameMode::HUMAN_VS_AI) y += drawSection(ctx, state, y, drawAiStats);
     if (state.suggestionSearch) y += drawSection(ctx, state, y, drawSuggestionTime);
     if (state.warning) y += drawSection(ctx, state, y, drawWarning);
-    if (state.hoveredCell) drawSection(ctx, state, y, drawCellInfo);
+    if (state.hoveredCell) y += drawSection(ctx, state, y, drawCellInfo);
+    if (state.debugSearch) drawSection(ctx, state, y, drawDebug);
 }
