@@ -6,9 +6,8 @@
 
 const int BOARD_SIZE = 366;
 const int PIECE_TYPES = 2;
-uint64_t long long zobristTablePlayer[2];
+unsigned long long zobristTablePlayer[2];
 unsigned long long zobristTable[PIECE_TYPES][BOARD_SIZE];
-std::unordered_map<uint64_t, TranspositionEntry> transpositionTable;
 
 void initializeZobristTable()
 {
@@ -34,14 +33,22 @@ std::array<int, 243> heuristicTable = {0};
 const int mouvAround[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
 const int positivNegative[2] = {1, -1};
 
+enum TTFlag
+{
+    TT_EXACT,
+    TT_LOWERBOUND,
+    TT_UPPERBOUND
+};
+
 struct TranspositionStruct
 {
     uint64_t hash = 0;
-    int depth;
-    int score;
-    int alpha;
-    int beta;
+    int depth = 0;
+    int score = 0;
+    TTFlag flag = TT_EXACT;
 };
+
+std::unordered_map<uint64_t, TranspositionStruct> transpositionTable;
 
 struct PositionPaterns
 {
@@ -97,11 +104,6 @@ struct BitBoard
     }
 };
 
-uint64_t getTTKeyByPlayer(bool player)
-{
-    return hash ^ zobristTablePlayer[player];
-}
-
 bool isInBoard(int x, int y)
 {
     return x >= 0 && x < 19 && y >= 0 && y < 19;
@@ -111,6 +113,7 @@ int getPosFromXY(int x, int y)
 {
     return x + y * 19;
 }
+
 void setPositionPaternTab()
 {
     for (int i = 0; i < 361; i++)
@@ -196,10 +199,15 @@ public:
     unsigned long long hash = 0;
 
     bool computerPlayer = false;
-    int heristic[19][19] = {0};
+    // int heristic[19][19] = {0};
     int Player0Capture = 0;
     int Player1Capture = 0;
     int totalHeristic = 0;
+
+    uint64_t getTTKeyByPlayer(bool player)
+    {
+        return hash ^ zobristTablePlayer[player];
+    }
 
     void updatePieceZobristHash(int piece, int pos)
     {
@@ -208,9 +216,9 @@ public:
 
     void updateCaptureZobristHash(int piece, int nbrCapture)
     {
-        hash ^= zobristTable[piece][361 + nbrCapture];
+        hash ^= zobristTable[piece][360 + nbrCapture];
         if (nbrCapture > 1)
-            hash ^= zobristTable[piece][361 + nbrCapture - 1];
+            hash ^= zobristTable[piece][360 + nbrCapture - 1];
     }
 
     int calculHeristiqueLocal(bool player, int x, int y)
@@ -280,7 +288,7 @@ public:
         {
             return -1000000;
         }
-        int res = 0;
+        int res = totalHeristic;
         int pos = getPosFromXY(x, y);
 
         for (int i = 0; i < 4; i++)
@@ -534,7 +542,7 @@ public:
         res.isSetValid = false;
         res.captures = 0;
         res.around = 0;
-        res.previousHeuristic = 0;
+        res.previousHeuristic = totalHeristic;
         res.x = x;
         res.y = y;
         res.player = myColor;
@@ -563,7 +571,7 @@ public:
                         Player1Capture += 2;
                         if (360 + Player1Capture / 2 < 366)
                         {
-                            updateCaptureZobristHash(1, Player1Capture / 2)
+                            updateCaptureZobristHash(1, Player1Capture / 2);
                         }
                     }
                     else
@@ -571,7 +579,7 @@ public:
                         Player0Capture += 2;
                         if (360 + Player0Capture / 2 < 366)
                         {
-                            updateCaptureZobristHash(0, Player1Capture / 2);
+                            updateCaptureZobristHash(0, Player0Capture / 2);
                         }
                     }
                     updatePieceZobristHash(!myColor ? 1 : 0, getPosFromXY(x + mouvAround[i / 2][0] * positivNegative[i % 2], y + mouvAround[i / 2][1] * positivNegative[i % 2]));
@@ -584,8 +592,7 @@ public:
             }
         }
         res.heuristicSet = calculHeristique(x, y);
-
-        return res;
+        totalHeristic = res.heuristicSet return res;
     }
 
     // void unsetPiece(bool myColor, int x, int y, std::uint8_t captures, std::uint8_t around)
@@ -598,6 +605,8 @@ public:
 
         colorOfPiecesTab.clear(pos);
         addPieceAround(pos);
+        totalHeristic = prevPiece.previousHeuristic;
+
         if (prevPiece.captures)
         {
             for (int i = 0; i < 8; i++)
@@ -611,7 +620,7 @@ public:
                     }
                     else
                     {
-                        updateCaptureZobristHash(1, Player1Capture / 2);
+                        updateCaptureZobristHash(1, Player0Capture / 2);
                         Player0Capture -= 2;
                     }
                     updatePieceZobristHash(!prevPiece.player ? 1 : 0, getPosFromXY(prevPiece.x + mouvAround[i / 2][0] * positivNegative[i % 2], prevPiece.y + mouvAround[i / 2][1] * positivNegative[i % 2]));
@@ -745,15 +754,46 @@ public:
     int subMinMax(int depth, bool player, int alpha, int beta)
     {
         nbMinMax++;
-
-        int prevAlpha = alpha;
-        int prevBeta = beta;
+        const uint64_t playerKey = getTTKeyByPlayer(player);
 
         std::vector<ScorePriority> listPriority;
         listPriority.reserve(listPieceAround.size());
 
+        auto it = transpositionTable.find(playerKey);
+        if (it != transpositionTable.end() && it->second.depth >= depth)
+        {
+            const TranspositionStruct &entry = it->second;
+
+            if (entry.flag == TT_EXACT)
+            {
+                return entry.score;
+            }
+            else if (entry.flag == TT_LOWERBOUND)
+            {
+                alpha = std::max(alpha, entry.score);
+            }
+            else if (entry.flag == TT_UPPERBOUND)
+            {
+                beta = std::min(beta, entry.score);
+            }
+
+            if (alpha >= beta)
+            {
+                return entry.score;
+            }
+        }
+
+        const int searchAlpha = alpha;
+        const int searchBeta = beta;
+
         if (depth <= 0)
         {
+            TranspositionStruct node;
+            node.hash = playerKey;
+            node.depth = depth;
+            node.score = totalHeristic;
+            node.flag = TT_EXACT;
+            transpositionTable[playerKey] = node;
             return totalHeristic;
         }
 
@@ -768,7 +808,7 @@ public:
         if (player == computerPlayer)
         {
             int max = -100000000;
-            std::partial_sort(listPriority.begin(), listPriority.begin() + 4, listPriority.end(), comparePriority);
+            std::partial_sort(listPriority.begin(), listPriority.begin() + std::min<size_t>(4, listPriority.size()), listPriority.end(), comparePriority);
             nbSort++;
             for (const ScorePriority &priority : listPriority)
             {
@@ -786,6 +826,17 @@ public:
                     break;
                 }
             }
+            TranspositionStruct node;
+            node.hash = playerKey;
+            node.depth = depth;
+            node.score = max;
+            if (max <= searchAlpha)
+                node.flag = TT_UPPERBOUND;
+            else if (max >= searchBeta)
+                node.flag = TT_LOWERBOUND;
+            else
+                node.flag = TT_EXACT;
+            transpositionTable[playerKey] = node;
             return max;
         }
         else
@@ -810,6 +861,17 @@ public:
                     break;
                 }
             }
+            TranspositionStruct node;
+            node.hash = playerKey;
+            node.depth = depth;
+            node.score = min;
+            if (min <= searchAlpha)
+                node.flag = TT_UPPERBOUND;
+            else if (min >= searchBeta)
+                node.flag = TT_LOWERBOUND;
+            else
+                node.flag = TT_EXACT;
+            transpositionTable[playerKey] = node;
             return min;
         }
     }
@@ -831,7 +893,7 @@ int main()
     // std::cout << "\n\n";
     // game.printAround();
 
-    auto res = game.MinMaxBase(false, 8);
+    auto res = game.MinMaxBase(false, 5);
 
     // game.printAround();
     // game.print();
