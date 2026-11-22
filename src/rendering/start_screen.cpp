@@ -21,7 +21,7 @@ constexpr float RULE_Y = CENTER_Y + 60.f;
 constexpr float START_Y = CENTER_Y + 180.f;
 constexpr float LABEL_TO_BUTTONS = 22.f;
 
-constexpr sf::Vector2f BUTTON_SIZE{160.f, 42.f};
+constexpr sf::Vector2f BUTTON_SIZE{180.f, 42.f};
 constexpr float BUTTON_GAP = 14.f;
 constexpr sf::Vector2f START_BUTTON_SIZE{220.f, 54.f};
 
@@ -31,7 +31,7 @@ constexpr unsigned FONT_BUTTON = 15u;
 constexpr unsigned FONT_START_BUTTON = 20u;
 
 // The choices of each button row, in display order.
-constexpr std::array<GameMode, 2> MODES = {GameMode::HUMAN_VS_HUMAN, GameMode::HUMAN_VS_AI};
+constexpr std::array<GameMode, 3> MODES = {GameMode::HUMAN_VS_HUMAN, GameMode::HUMAN_VS_AI, GameMode::AI_VS_AI};
 constexpr std::array<Player, 2> HUMAN_COLORS = {Player::BLACK, Player::WHITE};  // "Humain d'abord", "IA d'abord"
 constexpr std::array<OpeningRule, 4> RULES = {OpeningRule::STANDARD, OpeningRule::PRO, OpeningRule::SWAP,
                                               OpeningRule::SWAP2};
@@ -98,8 +98,9 @@ void StartScreen::draw(const RenderContext& ctx) const {
 
     Draw::anchoredText(ctx, "Gomoku", FONT_TITLE, {CENTER_X, TITLE_Y}, p.text, {0.5f, 0.f});
 
-    drawGroup(ctx, "Mode de jeu", MODE_Y, {Labels::gameMode(MODES[0]), Labels::gameMode(MODES[1])},
-              indexOf(MODES, m_config.mode));
+    std::vector<std::string> modeLabels;
+    for (GameMode mode : MODES) modeLabels.push_back(Labels::gameMode(mode));
+    drawGroup(ctx, "Mode de jeu", MODE_Y, modeLabels, indexOf(MODES, m_config.mode));
     if (m_config.mode == GameMode::HUMAN_VS_AI)
         drawGroup(ctx, "Qui commence ?", FIRST_PLAYER_Y, {"Humain d'abord", "IA d'abord"},
                   indexOf(HUMAN_COLORS, m_config.humanColor));

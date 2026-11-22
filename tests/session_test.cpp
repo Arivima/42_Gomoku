@@ -54,6 +54,35 @@ TEST(SessionTest, AiPlaysOnlyOnItsTurn) {
     EXPECT_TRUE(session.getAiStats().has_value());
 }
 
+TEST(SessionTest, AiAgainstAiPlaysBothSides) {
+    Session session;
+    session.start({GameMode::AI_VS_AI, Player::BLACK, OpeningRule::STANDARD});
+
+    EXPECT_TRUE(session.isAiTurn());
+    EXPECT_FALSE(session.playHuman({9, 9}).has_value());
+    ASSERT_TRUE(waitForAiMove(session).has_value());
+    ASSERT_TRUE(waitForAiMove(session).has_value());
+
+    EXPECT_EQ(session.getGame().getMoveHistory().size(), 2u);
+    EXPECT_TRUE(session.isAiTurn());
+
+    session.undo();  // one move at a time between AIs
+    EXPECT_EQ(session.getGame().getMoveHistory().size(), 1u);
+}
+
+TEST(SessionTest, AiWaitsWhileItMayNotPlay) {
+    Session session;
+    session.start({GameMode::AI_VS_AI, Player::BLACK, OpeningRule::STANDARD});
+
+    for (int frame = 0; frame < 50; ++frame) {
+        EXPECT_FALSE(session.update(false, false).has_value());
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    EXPECT_TRUE(session.getGame().getMoveHistory().empty());
+    EXPECT_NE(session.getAnalysis(), nullptr);  // the search is ready for when it may play
+}
+
 TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
     Session session;
     session.start(humanVsAi(Player::BLACK));

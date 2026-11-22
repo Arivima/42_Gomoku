@@ -62,6 +62,7 @@ Le sujet compte au plus 5 bonus.
 | Historique des coups | Heure, joueur, couleur, case et captures de chaque coup, défilable | Touche `H` |
 | Aides visuelles aux règles | Alignement gagnant, pierres capturées, capture de fin de partie, compteur de tours, légende complète | Toujours visibles |
 | IA non bloquante | La recherche tourne en arrière-plan : la fenêtre reste fluide pendant que l'IA réfléchit | Pendant le tour de l'IA |
+| IA contre IA | Deux IA s'affrontent, un coup toutes les 0,4 s au plus vite ; `Espace` met en pause, gauche / droite avancent coup par coup. Pratique pour mesurer le temps moyen sur une partie entière | Écran de démarrage : « IA contre IA » |
 
 Autres extras : popup des règles (`I`), thème clair / sombre (`P`), choix de qui commence contre l'IA.
 Les règles d'ouverture (Standard, Pro, Swap, Swap2) se choisissent à l'écran de démarrage mais ne sont pas
@@ -83,6 +84,7 @@ encore appliquées : ce n'est pas un bonus pour l'instant.
 | `I` | Règles de la partie |
 | `H` | Historique des coups (flèches haut / bas ou molette pour défiler) |
 | `P` | Thème clair / sombre |
+| `Espace` | Pause / reprise (IA contre IA) |
 
 Quand une popup est ouverte, n'importe quelle touche ou un clic la ferme (sauf haut / bas, qui font défiler l'historique).
 

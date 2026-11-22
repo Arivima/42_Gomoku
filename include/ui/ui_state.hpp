@@ -16,6 +16,7 @@ enum class Popup { NONE, ILLEGAL_MOVE, ENDGAME_CAPTURE, GAME_OVER, RULES, HISTOR
 struct ViewState {
     bool coachEnabled = false;
     bool debugEnabled = false;
+    bool paused = false;  // AI_VS_AI only: the AIs wait
     std::optional<Position> hoverPos;
     Popup popup = Popup::NONE;
     std::string popupMessage;
@@ -69,7 +70,8 @@ struct UIState {
     std::vector<Stone> stones;
     bool showMoveNumbers = false;
     std::vector<Overlay> overlays;
-    std::optional<Position> hoverPos;
+    std::optional<Position> hoverPos;  // empty cell under the mouse
+    bool showGhost = false;            // a human is to play: preview their stone at hoverPos
     Player currentPlayer = Player::BLACK;
     MoveScores heatMap;        // debug: score of every scored move
     MoveScores topCandidates;  // debug: best moves, ranked
@@ -82,7 +84,7 @@ struct UIState {
     bool debugEnabled = false;
     int blackCaptures = 0;
     int whiteCaptures = 0;
-    std::optional<AiStats> aiStats;              // HUMAN_VS_AI, after the first AI move
+    std::optional<AiStats> aiStats;              // with an AI, after its first move
     std::optional<SearchInfo> suggestionSearch;  // HUMAN_VS_HUMAN, coach on, once the search is done
     std::optional<SearchInfo> debugSearch;       // debug on: the search behind the heat map
     std::optional<LiveSearchInfo> liveSearch;    // debug on: the search running on the current position

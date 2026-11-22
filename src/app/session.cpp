@@ -33,10 +33,10 @@ void Session::redo() {
     onPositionChanged();
 }
 
-std::optional<MoveResult> Session::update(bool wantAnalysis) {
+std::optional<MoveResult> Session::update(bool wantAnalysis, bool aiMayPlay) {
     collectSearch();
     if (needsSearch(wantAnalysis) && !isSearching()) startSearch();
-    if (!isAiTurn() || !m_analysis) return std::nullopt;
+    if (!aiMayPlay || !isAiTurn() || !m_analysis) return std::nullopt;
 
     const SearchResult& search = m_analysis->result;
     const std::optional<Position> move = bestMove(search.scores);
@@ -51,7 +51,8 @@ bool Session::needsSearch(bool wantAnalysis) const {
 }
 
 bool Session::isAiTurn() const {
-    return isHumanVsAi() && !m_game.isGameOver() && m_game.getCurrentPlayer() != m_config.humanColor;
+    if (m_game.isGameOver() || m_config.mode == GameMode::HUMAN_VS_HUMAN) return false;
+    return m_config.mode == GameMode::AI_VS_AI || m_game.getCurrentPlayer() != m_config.humanColor;
 }
 
 MoveResult Session::play(Position pos) {

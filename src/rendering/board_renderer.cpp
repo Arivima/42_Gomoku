@@ -122,7 +122,7 @@ void drawOverlays(const RenderContext& ctx, const UIState& state) {
 }
 
 void drawHover(const RenderContext& ctx, const UIState& state) {
-    if (!state.hoverPos) return;
+    if (!state.hoverPos || !state.showGhost) return;
     sf::Color ghost = state.currentPlayer == Player::BLACK ? ctx.palette.stoneBlack : ctx.palette.stoneWhite;
     ghost.a = GHOST_ALPHA;
     ShapeBatch shapes;

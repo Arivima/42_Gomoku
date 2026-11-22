@@ -53,8 +53,8 @@ public:
 
     // Call every frame. Collects the finished search, starts the one the position needs (on the
     // AI's turn, or for the coach/debug views when `wantAnalysis`), and plays the AI move once
-    // its search is done. Returns the result of that move.
-    std::optional<MoveResult> update(bool wantAnalysis);
+    // its search is done, if `aiMayPlay`. Returns the result of that move.
+    std::optional<MoveResult> update(bool wantAnalysis, bool aiMayPlay = true);
 
     // True while update() still has something to do: a search to start, or one running.
     bool hasPendingWork(bool wantAnalysis) const { return isSearching() || needsSearch(wantAnalysis); }

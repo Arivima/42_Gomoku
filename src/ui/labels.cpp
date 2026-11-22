@@ -9,12 +9,21 @@ namespace Labels {
 std::string colorName(Player player) { return player == Player::BLACK ? "Noir" : "Blanc"; }
 
 std::string playerName(Player player, const GameConfig& config) {
+    if (config.mode == GameMode::AI_VS_AI) return "IA";
     if (config.mode == GameMode::HUMAN_VS_AI) return player == config.humanColor ? "Humain" : "IA";
     return player == Player::BLACK ? "Joueur 1" : "Joueur 2";
 }
 
 std::string gameMode(GameMode mode) {
-    return mode == GameMode::HUMAN_VS_AI ? "Humain contre IA" : "Humain contre humain";
+    switch (mode) {
+        case GameMode::HUMAN_VS_HUMAN:
+            return "Humain contre humain";
+        case GameMode::HUMAN_VS_AI:
+            return "Humain contre IA";
+        case GameMode::AI_VS_AI:
+            return "IA contre IA";
+    }
+    return "";
 }
 
 std::string openingRule(OpeningRule rule) {

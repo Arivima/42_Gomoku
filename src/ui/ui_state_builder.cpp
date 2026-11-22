@@ -50,10 +50,10 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
     return overlays;
 }
 
-// Debug view: against the AI, the search it played its last move from (no extra search);
+// Debug view: with an AI, the search it played its last move from (no extra search);
 // between humans, the search of the current position.
 const Session::SearchResult* debugSearch(const Session& session) {
-    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) return session.getLastAiSearch();
+    if (involvesAi(session.getConfig().mode)) return session.getLastAiSearch();
     return session.getAnalysis();
 }
 
@@ -105,6 +105,7 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     state.currentPlayer = game.getCurrentPlayer();
     if (view.hoverPos && board.getCell(*view.hoverPos) == Cell::EMPTY && !game.isGameOver())
         state.hoverPos = view.hoverPos;
+    state.showGhost = !session.isAiTurn();
     const Session::SearchResult* debug = view.debugEnabled ? debugSearch(session) : nullptr;
     if (debug) {
         state.heatMap = debug->scores;
@@ -121,13 +122,14 @@ UIState buildUIState(const Session& session, const ViewState& view) {
 
     // Side panel
     state.turnLabel = Labels::turn(game, session.getConfig());
+    if (view.paused && !game.isGameOver()) state.turnLabel += "  ·  en pause";
     state.isGameOver = game.isGameOver();
     state.config = session.getConfig();
     state.coachEnabled = view.coachEnabled;
     state.debugEnabled = view.debugEnabled;
     state.blackCaptures = board.getCaptures(Player::BLACK);
     state.whiteCaptures = board.getCaptures(Player::WHITE);
-    if (session.getConfig().mode == GameMode::HUMAN_VS_AI) {
+    if (involvesAi(session.getConfig().mode)) {
         state.aiStats = session.getAiStats();
     } else if (const Session::SearchResult* analysis = session.getAnalysis(); view.coachEnabled && analysis) {
         state.suggestionSearch = UIState::SearchInfo{analysis->ms, analysis->depth, analysis->nodes};

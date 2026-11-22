@@ -64,6 +64,8 @@ void drawRules(const RenderContext& ctx, const UIState& state) {
         const bool humanIsBlack = (state.config.humanColor == Player::BLACK);
         setup.push_back({"L'humain joue :", humanIsBlack ? "Noir (commence)" : "Blanc (joue en second)"});
         setup.push_back({"L'IA joue :", humanIsBlack ? "Blanc" : "Noir (commence)"});
+    } else if (state.config.mode == GameMode::AI_VS_AI) {
+        setup.push_back({"Noir et Blanc :", "IA"});
     } else {
         setup.push_back({"Joueur 1 :", "Noir (commence)"});
         setup.push_back({"Joueur 2 :", "Blanc"});

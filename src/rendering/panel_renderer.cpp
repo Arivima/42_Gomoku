@@ -193,8 +193,9 @@ float drawLiveSearch(const RenderContext& ctx, const UIState& state, float y) {
 float drawDebug(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
     const UIState::SearchInfo& search = *state.debugSearch;
-    const bool humanVsAi = state.config.mode == GameMode::HUMAN_VS_AI;
-    Draw::text(ctx, humanVsAi ? "Debug  ·  recherche du dernier coup de l'IA" : "Debug  ·  recherche de la position",
+    Draw::text(ctx,
+               involvesAi(state.config.mode) ? "Debug  ·  recherche du dernier coup de l'IA"
+                                             : "Debug  ·  recherche de la position",
                FONT_BODY, {PANEL_X, y}, p.accent);
     Draw::text(ctx, searchSummary(search), FONT_SMALL, {PANEL_X, y + ROW_H}, p.text);
 
@@ -221,7 +222,7 @@ void drawPanel(const RenderContext& ctx, const UIState& state) {
     y += drawSection(ctx, state, y, drawTurn);
     y += drawSection(ctx, state, y, drawSettings);
     y += drawSection(ctx, state, y, drawCaptures);
-    if (state.config.mode == GameMode::HUMAN_VS_AI) y += drawSection(ctx, state, y, drawAiStats);
+    if (involvesAi(state.config.mode)) y += drawSection(ctx, state, y, drawAiStats);
     if (state.suggestionSearch) y += drawSection(ctx, state, y, drawSuggestionTime);
     if (state.warning) y += drawSection(ctx, state, y, drawWarning);
     if (state.hoveredCell) y += drawSection(ctx, state, y, drawCellInfo);

@@ -14,6 +14,7 @@ constexpr const char* FONT_PATH = "assets/fonts/Roboto-VariableFont_wdth,wght.tt
 constexpr unsigned FRAMERATE = 60u;
 constexpr float ASPECT_RATIO = Layout::WINDOW_W / Layout::WINDOW_H;
 constexpr float ASPECT_TOLERANCE = 0.01f;
+const sf::Time AI_VS_AI_PACE = sf::milliseconds(400);  // at least this long between two AI moves
 
 }  // namespace
 
@@ -120,10 +121,12 @@ void GomokuApp::handleKey(sf::Keyboard::Key key) {
             m_view.debugEnabled = !m_view.debugEnabled;
             break;
         case Key::Left:
-            m_session.undo();
-            break;
         case Key::Right:
-            m_session.redo();
+            key == Key::Left ? m_session.undo() : m_session.redo();
+            m_view.paused = isAiVsAi();  // between AIs, step through the game move by move
+            break;
+        case Key::Space:
+            m_view.paused = isAiVsAi() && !m_view.paused;
             break;
         case Key::P:
             m_isDark = !m_isDark;
@@ -181,20 +184,29 @@ void GomokuApp::scrollHistory(int delta) {
 
 // ── Frame ────────────────────────────────────────────────────────────────────
 
-// Against the AI, the debug view reuses the AI's own search: only the coach needs another one.
+// With an AI, the debug view reuses the AI's own search: only the coach needs another one.
 bool GomokuApp::wantsAnalysis() const {
-    const bool humanVsAi = m_session.getConfig().mode == GameMode::HUMAN_VS_AI;
-    return m_view.coachEnabled || (m_view.debugEnabled && !humanVsAi);
+    return m_view.coachEnabled || (m_view.debugEnabled && !involvesAi(m_session.getConfig().mode));
+}
+
+// Between two AIs, moves are spaced out so they can be followed, and Space pauses the game.
+bool GomokuApp::aiMayPlay() const {
+    return !isAiVsAi() || (!m_view.paused && m_sinceAiMove.getElapsedTime() >= AI_VS_AI_PACE);
 }
 
 // The game only moves on while no popup is open.
 bool GomokuApp::hasPendingWork() const {
-    return !m_onStartScreen && m_view.popup == Popup::NONE && m_session.hasPendingWork(wantsAnalysis());
+    if (m_onStartScreen || m_view.popup != Popup::NONE) return false;
+    const bool aisPlaying = isAiVsAi() && !m_view.paused && !m_session.getGame().isGameOver();
+    return aisPlaying || m_session.hasPendingWork(wantsAnalysis());
 }
 
 void GomokuApp::update() {
     if (m_onStartScreen || m_view.popup != Popup::NONE) return;
-    if (const auto result = m_session.update(wantsAnalysis())) showOutcome(*result);
+    if (const auto result = m_session.update(wantsAnalysis(), aiMayPlay())) {
+        m_sinceAiMove.restart();
+        showOutcome(*result);
+    }
 }
 
 void GomokuApp::render() {

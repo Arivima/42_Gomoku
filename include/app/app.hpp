@@ -25,6 +25,7 @@ private:
     StartScreen m_startScreen;
     Session m_session;
     ViewState m_view;
+    sf::Clock m_sinceAiMove;  // AI_VS_AI: spaces the moves out
 
     void processEvents();
     void handleEvent(const sf::Event& event);
@@ -40,6 +41,8 @@ private:
     void setPopup(Popup popup, const std::string& message = "");
     void scrollHistory(int delta);
 
+    bool isAiVsAi() const { return m_session.getConfig().mode == GameMode::AI_VS_AI; }
+    bool aiMayPlay() const;
     bool wantsAnalysis() const;
     bool hasPendingWork() const;
     void update();

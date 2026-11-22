@@ -79,16 +79,17 @@ void drawLegend(const RenderContext& ctx, const UIState& state, float centerY) {
 }
 
 // "Échap quitter", "C coach"...: the key in plain text, its action dimmed.
-void drawShortcuts(const RenderContext& ctx, float centerY) {
+void drawShortcuts(const RenderContext& ctx, const UIState& state, float centerY) {
     struct Shortcut {
         const char* key;
         const char* action;
     };
-    const Shortcut shortcuts[] = {
+    std::vector<Shortcut> shortcuts = {
         {"Clic", "jouer"}, {"R", "recommencer"}, {"Échap", "quitter"}, {"Gauche / Droite", "annuler / rétablir"},
         {"C", "coach"},    {"D", "debug"},       {"I", "règles"},      {"H", "historique"},
         {"P", "thème"},
     };
+    if (state.config.mode == GameMode::AI_VS_AI) shortcuts.push_back({"Espace", "pause"});
     const Palette& p = ctx.palette;
     float x = PADDING_X;
     for (const Shortcut& shortcut : shortcuts) {
@@ -109,5 +110,5 @@ void drawBottomBar(const RenderContext& ctx, const UIState& state) {
     Draw::rect(ctx, {{0.f, top}, {WINDOW_W, BOTTOM_BAR_H}}, p.surfaceSecondary);
     Draw::rect(ctx, {{0.f, top}, {WINDOW_W, 1.f}}, p.border);
     drawLegend(ctx, state, top + ROW_H / 2.f);
-    drawShortcuts(ctx, top + ROW_H * 1.5f);
+    drawShortcuts(ctx, state, top + ROW_H * 1.5f);
 }
