@@ -14,7 +14,8 @@ make                         # construit ./Gomoku
 ./Gomoku
 ```
 
-Prérequis : macOS avec [Homebrew](https://brew.sh), SFML 3, un compilateur C++17 (`g++` / clang).
+Prérequis : SFML 3 et un compilateur C++17 (`g++` / clang). Le Makefile trouve SFML et Google Test avec
+`pkg-config` (Linux), sinon dans leur dossier [Homebrew](https://brew.sh) (macOS).
 
 ## Commandes
 

@@ -12,22 +12,29 @@ SOURCES     := $(shell find $(SRCDIR) -type f -name "*.cpp")
 OBJECTS     := $(patsubst $(SRCDIR)/%.cpp,$(OBJDIR)/%.o,$(SOURCES))
 DEPENDS     := $(OBJECTS:.o=.d)
 
-# SFML (installed with Homebrew)
-SFML_ROOT   := $(shell brew --prefix sfml)
+# Libraries: found with pkg-config when it knows them (Linux, or macOS with pkg-config),
+# otherwise in their Homebrew folder (macOS).
+#   $(call lib_flags,<pkg-config names>,<brew formula>,<-l flags>)
+lib_flags = $(shell pkg-config --cflags --libs $(1) 2>/dev/null || \
+              { p=`brew --prefix $(2) 2>/dev/null` && echo "-I$$p/include -L$$p/lib $(3)"; })
+
+SFML_FLAGS  := $(call lib_flags,sfml-graphics sfml-window sfml-system,sfml,-lsfml-graphics -lsfml-window -lsfml-system)
+ifeq ($(strip $(SFML_FLAGS)),)
+$(error SFML 3 introuvable. macOS : brew install sfml. Linux : installer SFML 3 et pkg-config)
+endif
 
 # flags
-CPPFLAGS    := -I$(INCDIR) -I$(SFML_ROOT)/include
+CPPFLAGS    := -I$(INCDIR) $(filter -I% -D%,$(SFML_FLAGS))
 CXXFLAGS    := -std=c++17 -O2 -Wall -Wextra -Werror
 DEPFLAGS    := -MMD -MP
-LDFLAGS     := -L$(SFML_ROOT)/lib
-LDLIBS      := -lsfml-graphics -lsfml-window -lsfml-system
+LDLIBS      := $(filter-out -I% -D%,$(SFML_FLAGS)) -lpthread
 
 # tests: Google Test, linked with every object that does not need SFML
 TEST_TARGET  := $(BINDIR)/GomokuTests
 TEST_SOURCES := $(shell find tests -name "*.cpp")
 TEST_HEADERS := $(shell find tests -name "*.hpp")
 TEST_OBJECTS := $(filter $(OBJDIR)/core/% $(OBJDIR)/ai/% $(OBJDIR)/app/session.o,$(OBJECTS))
-GTEST_ROOT    = $(shell brew --prefix googletest)
+GTEST_FLAGS   = $(call lib_flags,gtest_main,googletest,-lgtest -lgtest_main)
 
 # colors
 RESET       := \033[0m
@@ -40,7 +47,7 @@ all: $(NAME)
 
 $(NAME): $(OBJECTS)
 	@echo "$(CYAN)Linking $(NAME)$(RESET)"
-	$(CXX) $(OBJECTS) -o $@ $(LDFLAGS) $(LDLIBS)
+	$(CXX) $(OBJECTS) -o $@ $(LDLIBS)
 	@echo "$(GREEN)Built $(NAME)$(RESET)"
 
 $(OBJDIR)/%.o: $(SRCDIR)/%.cpp
@@ -56,8 +63,7 @@ test: $(TEST_TARGET)
 $(TEST_TARGET): $(TEST_SOURCES) $(TEST_HEADERS) $(TEST_OBJECTS)
 	@mkdir -p $(@D)
 	@echo "$(CYAN)Compiling tests$(RESET)"
-	$(CXX) $(CPPFLAGS) -I$(GTEST_ROOT)/include $(CXXFLAGS) $(TEST_SOURCES) $(TEST_OBJECTS) -o $@ \
-		-L$(GTEST_ROOT)/lib -lgtest -lgtest_main -lpthread
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(TEST_SOURCES) $(TEST_OBJECTS) -o $@ $(GTEST_FLAGS) -lpthread
 
 # arena: two engine settings play each other, to measure playing strength (see tools/arena.cpp)
 arena: $(BINDIR)/arena
