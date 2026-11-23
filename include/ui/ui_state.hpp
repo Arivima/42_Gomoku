@@ -84,7 +84,8 @@ struct UIState {
     std::vector<Stone> expectedLine;  // debug: the moves the AI expects from both players, numbered from 1
 
     // Side panel
-    std::string turnLabel;
+    std::string turnLabel;   // who is to act, or the outcome
+    std::string turnNumber;  // "Tour 12"
     bool isGameOver = false;
     GameConfig config;
     std::string players;  // who plays Black / White

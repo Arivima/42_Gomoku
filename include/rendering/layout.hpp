@@ -28,6 +28,12 @@ inline constexpr float BOARD_CENTER_Y = GRID_Y + GRID_SIZE / 2.f;
 
 inline constexpr int HISTORY_VISIBLE_ROWS = 12;
 
+// Text styles of the side panel: one title, one heading, and a single size for everything else
+// (plain text in the text color, labels in the secondary color).
+inline constexpr unsigned FONT_TITLE = 26u;
+inline constexpr unsigned FONT_HEADING = 18u;
+inline constexpr unsigned FONT_TEXT = 14u;
+
 inline sf::Vector2f boardToScreen(Position pos) { return {GRID_X + pos.x * CELL_SIZE, GRID_Y + pos.y * CELL_SIZE}; }
 
 // Nearest intersection; may be off the board (check isValid()).

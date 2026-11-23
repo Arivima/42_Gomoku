@@ -148,8 +148,8 @@ void drawHistory(const RenderContext& ctx, const UIState& state) {
     }
 
     const float footerY = top + box.size.y - FOOTER_Y;
-    std::string hint = "Haut/Bas ou molette pour défiler";
-    if (total > 0) hint += "  |  " + std::to_string(last) + "/" + std::to_string(total);
+    std::string hint = "Haut / Bas ou molette pour défiler";
+    if (total > 0) hint += ", coup " + std::to_string(last) + " sur " + std::to_string(total);
     Draw::text(ctx, hint, FONT_HINT, {left, footerY}, p.textSecondary);
     Draw::text(ctx, "Touche pour fermer", FONT_HINT, {box.position.x + box.size.x - HISTORY_CLOSE_HINT_X, footerY},
                p.textSecondary);

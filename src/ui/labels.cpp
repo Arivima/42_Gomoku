@@ -117,22 +117,25 @@ std::string failReason(MoveFailReason reason) {
     return "";
 }
 
-// Each stone played is one turn: "Tour 12" is the 12th move of the game.
+// Who is to act, or how the game ended.
 std::string turn(const Game& game, const GameConfig& config) {
-    const int played = static_cast<int>(game.getMoveHistory().size());
     switch (game.getStatus()) {
         case GameStatus::DRAW:
-            return "Égalité !  ·  tour " + std::to_string(played);
+            return "Égalité";
         case GameStatus::BLACK_WINS:
-            return "Noir gagne !  ·  tour " + std::to_string(played);
+            return "Noir gagne";
         case GameStatus::WHITE_WINS:
-            return "Blanc gagne !  ·  tour " + std::to_string(played);
+            return "Blanc gagne";
         case GameStatus::PLAYING:
             break;
     }
-    const std::string actor = "Tour " + std::to_string(played + 1) + "  ·  " + playerName(game.getSeatToAct(), config);
-    if (game.getChooser()) return actor + " choisit sa couleur";
-    return actor + " (" + colorName(game.getCurrentPlayer()) + ")";
+    const std::string actor = playerName(game.getSeatToAct(), config);
+    return game.getChooser() ? actor + " choisit sa couleur" : actor;
+}
+
+// Each stone played is one turn: "Tour 12" is the 12th move of the game, being played or last played.
+std::string turnNumber(const Game& game) {
+    return "Tour " + std::to_string(game.getMoveCount() + (game.isGameOver() ? 0 : 1));
 }
 
 std::string gameOver(const Game& game) {

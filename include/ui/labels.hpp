@@ -23,9 +23,10 @@ std::string time(Timestamp timestamp);                            // "17:05:42"
 std::string duration(float ms);                                   // "0,4 ms", "128 ms"
 std::string number(long long value);                              // "12 345"
 std::string failReason(MoveFailReason reason);                    // "Double-trois interdit"
-std::string turn(const Game& game, const GameConfig& config);  // "Tour 12  ·  IA (Blanc)", "Noir gagne !  ·  tour 37"
-std::string gameOver(const Game& game);                        // "Noir gagne par alignement !"
-std::string endgameWarning(Player aligner);                    // who aligned, what the opponent may still do
+std::string turn(const Game& game, const GameConfig& config);     // "Joueur 2", "IA choisit sa couleur", "Noir gagne"
+std::string turnNumber(const Game& game);                         // "Tour 12"
+std::string gameOver(const Game& game);                           // "Noir gagne par alignement !"
+std::string endgameWarning(Player aligner);                       // who aligned, what the opponent may still do
 std::string openingHint(const Game& game, const GameConfig& config);  // what the opening expects now, or ""
 
 }  // namespace Labels

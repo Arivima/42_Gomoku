@@ -127,7 +127,8 @@ UIState buildUIState(const Session& session, const ViewState& view) {
 
     // Side panel
     state.turnLabel = Labels::turn(game, session.getConfig());
-    if (view.paused && !game.isGameOver()) state.turnLabel += "  ·  en pause";
+    state.turnNumber = Labels::turnNumber(game);
+    if (view.paused && !game.isGameOver()) state.turnNumber += " (pause)";
     state.isGameOver = game.isGameOver();
     state.config = session.getConfig();
     state.players = Labels::players(game, session.getConfig());
