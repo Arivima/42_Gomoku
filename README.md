@@ -43,7 +43,7 @@ Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.
 | Plateau 19×19 et interface graphique jouable | ✅ | Écran de démarrage, puis clic sur une intersection |
 | Partie contre l'IA | ✅ | Écran de démarrage : « Humain contre IA », choix de qui commence ; le panneau indique qui joue Noir et Blanc |
 | IA Min-Max, profondeur ≥ 10 | ✅ | Negamax avec élagage alpha-bêta, approfondi coup par coup jusqu'à 10 (voir « Comment l'IA réfléchit »). La profondeur atteinte s'affiche dans le panneau à chaque coup ; elle est plus faible quand le coup est forcé ou la partie déjà décidée |
-| Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Réflexion de l'IA » : dernier coup et moyenne, qui passe en rouge au-delà de 500 ms ; le temps de chaque coup est dans l'historique (`H`) |
+| Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Réflexion de l'IA » : dernier coup, min, max et moyenne, qui passe en rouge au-delà de 500 ms ; le temps de chaque coup est dans l'historique (`H`) |
 | Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, pastilles vertes numérotées = coups suggérés (ceux à 10 % ou moins du meilleur score, 5 au plus), listés dans le panneau avec ce que vaut chacun, temps de calcul affiché |
 | Victoire par alignement de 5 pierres ou plus | ✅ | En fin de partie, un trait traverse l'alignement gagnant |
 | Captures de paires (et seulement de paires) | ✅ | Une croix rouge marque les pierres capturées ; l'historique (`H`) liste les cases prises |

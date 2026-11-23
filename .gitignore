@@ -4,5 +4,5 @@ obj/
 tests/bin/
 tests/obj/
 .env
-
+audit/
 /Gomoku

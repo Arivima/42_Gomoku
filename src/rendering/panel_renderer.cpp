@@ -30,7 +30,7 @@ constexpr float CAPTURE_STONE_RADIUS = 7.f;
 constexpr float CAPTURE_NAME_X = 22.f;  // after the stone, from the value column
 constexpr float CAPTURE_COUNT_X = 80.f;
 
-constexpr float STATS_AVERAGE_X = 270.f;  // second value column of the AI timer
+constexpr std::array<float, 4> STATS_COLUMNS = {150.f, 205.f, 260.f, 315.f};  // last, min, max, average
 
 constexpr std::size_t DEBUG_MOVES = 5;  // studied moves listed in the panel (all are on the board)
 constexpr float RANK_COORD_X = 24.f;
@@ -104,23 +104,27 @@ float drawCaptures(const RenderContext& ctx, const UIState& state, float y) {
     return 2 * ROW_H;
 }
 
-// The timer the subject requires: how long the AI took for its last move, and on average
-// (red above the 500 ms the subject allows). Every move's time is in the history.
+// The timer the subject requires: how long the AI took for its last move, the extremes and the
+// average (red above the 500 ms the subject allows). Every move's time is in the history.
 float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
-    auto row = [&](int index, const std::string& label, const std::string& last, const std::string& average,
-                   sf::Color color, sf::Color averageColor) {
+    auto row = [&](int index, const std::string& label, const std::array<std::string, 4>& cells, sf::Color color,
+                   sf::Color averageColor) {
         const float rowY = y + index * ROW_H;
         Draw::text(ctx, label, FONT_TEXT, {PANEL_X, rowY}, p.textSecondary);
-        Draw::text(ctx, last, FONT_TEXT, {PANEL_X + VALUE_COLUMN, rowY}, color);
-        Draw::text(ctx, average, FONT_TEXT, {PANEL_X + STATS_AVERAGE_X, rowY}, averageColor);
+        for (std::size_t i = 0; i < cells.size(); ++i)
+            Draw::text(ctx, cells[i], FONT_TEXT, {PANEL_X + STATS_COLUMNS[i], rowY},
+                       i + 1 == cells.size() ? averageColor : color);
     };
-    row(0, "Réflexion de l'IA :", "dernier coup", "moyenne", p.textSecondary, p.textSecondary);
+    row(0, "Réflexion de l'IA :", {"dernier", "min", "max", "moyenne"}, p.textSecondary, p.textSecondary);
     if (state.aiStats) {
         const AiStats& s = *state.aiStats;
-        const sf::Color avgColor = s.avgMs > AI_TIME_LIMIT_MS ? p.accentDanger : p.text;
-        row(1, "Temps :", Labels::duration(s.lastMs), Labels::duration(s.avgMs), p.text, avgColor);
-        row(2, "Profondeur :", std::to_string(s.lastDepth), std::to_string(s.avgDepth), p.text, p.text);
+        const auto num = [](int value) { return std::to_string(value); };
+        row(1, "Temps :",
+            {Labels::duration(s.lastMs), Labels::duration(s.minMs), Labels::duration(s.maxMs),
+             Labels::duration(s.avgMs)},
+            p.text, s.avgMs > AI_TIME_LIMIT_MS ? p.accentDanger : p.text);
+        row(2, "Profondeur :", {num(s.lastDepth), num(s.minDepth), num(s.maxDepth), num(s.avgDepth)}, p.text, p.text);
     }
     return 3 * ROW_H;
 }

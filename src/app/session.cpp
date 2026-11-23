@@ -87,6 +87,10 @@ std::optional<AiStats> Session::getAiStats() const {
         const MoveSearch* search = getMoveSearch(i);
         if (!search || !isAiSeat(m_game.seatOf(i, moves[i].player))) continue;
         stats.lastMs = search->ms, stats.lastDepth = search->depth;
+        stats.minMs = count ? std::min(stats.minMs, search->ms) : search->ms;
+        stats.maxMs = std::max(stats.maxMs, search->ms);
+        stats.minDepth = count ? std::min(stats.minDepth, search->depth) : search->depth;
+        stats.maxDepth = std::max(stats.maxDepth, search->depth);
         totalMs += search->ms, totalDepth += search->depth, ++count;
     }
     if (count == 0) return std::nullopt;
