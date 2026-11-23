@@ -14,13 +14,23 @@ constexpr const char* FONT_PATH = "assets/fonts/Roboto-VariableFont_wdth,wght.tt
 constexpr unsigned FRAMERATE = 60u;
 constexpr float ASPECT_RATIO = Layout::WINDOW_W / Layout::WINDOW_H;
 constexpr float ASPECT_TOLERANCE = 0.01f;
+constexpr float SCREEN_CHROME_H = 150.f;  // menu bar + title bar + dock, generously
+constexpr float MIN_WINDOW_SCALE = 0.6f;
 const sf::Time AI_VS_AI_PACE = sf::milliseconds(400);  // at least this long between two AI moves
 
 }  // namespace
 
-GomokuApp::GomokuApp()
-    : m_window(sf::VideoMode({static_cast<unsigned>(Layout::WINDOW_W), static_cast<unsigned>(Layout::WINDOW_H)}),
-               WINDOW_TITLE) {
+// The window at its logical size, or smaller with the same proportions when the screen is too
+// short for it (menu bar, title bar and dock take room): the bottom bar must not be cut off.
+sf::VideoMode GomokuApp::windowMode() {
+    const float room = static_cast<float>(sf::VideoMode::getDesktopMode().size.y) - SCREEN_CHROME_H;
+    const float scale = std::clamp(room / Layout::WINDOW_H, MIN_WINDOW_SCALE, 1.f);
+    return sf::VideoMode(
+        {static_cast<unsigned>(Layout::WINDOW_W * scale), static_cast<unsigned>(Layout::WINDOW_H * scale)});
+}
+
+GomokuApp::GomokuApp() : m_window(windowMode(), WINDOW_TITLE) {
+    m_window.setView(sf::View(sf::FloatRect({0.f, 0.f}, {Layout::WINDOW_W, Layout::WINDOW_H})));
     m_window.setFramerateLimit(FRAMERATE);
     // Without its font the interface would be blank: better to stop and say how to fix it.
     if (!m_font.openFromFile(FONT_PATH))

@@ -29,6 +29,7 @@ private:
     ViewState m_view;
     sf::Clock m_sinceAiMove;  // AI_VS_AI: spaces the moves out
 
+    static sf::VideoMode windowMode();
     void processEvents();
     void handleEvent(const sf::Event& event);
     void keepAspectRatio(sf::Vector2u size);
