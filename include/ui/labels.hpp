@@ -26,7 +26,7 @@ std::string failReason(MoveFailReason reason);                    // "Double-tro
 std::string turn(const Game& game, const GameConfig& config);     // "Joueur 2", "IA choisit sa couleur", "Noir gagne"
 std::string turnNumber(const Game& game);                         // "Tour 12"
 std::string gameOver(const Game& game);                           // "Noir gagne par alignement !"
-std::string endgameWarning(Player aligner);                       // who aligned, what the opponent may still do
+std::string endgameWarning(Player aligner, bool withAdvice);      // who aligned, what the opponent may still do
 std::string openingHint(const Game& game, const GameConfig& config);  // what the opening expects now, or ""
 
 }  // namespace Labels

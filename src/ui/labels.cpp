@@ -145,13 +145,16 @@ std::string gameOver(const Game& game) {
     return win->byCaptureWin ? winner + " gagne par capture ! (10 pierres)" : winner + " gagne par alignement !";
 }
 
-std::string endgameWarning(Player aligner) {
+// What a pending five means. With the coach, also how to answer it.
+std::string endgameWarning(Player aligner, bool withAdvice) {
     const std::string winner = colorName(aligner);
     const std::string defender = colorName(opponent(aligner));
-    return winner + " a aligné 5 pierres (cercles violets). " + defender +
-           " a un seul tour pour casser l'alignement par une capture, ou atteindre " +
-           std::to_string(Gomoku::CAPTURE_WIN) + " captures, en jouant sur une case violette. Sinon, " + winner +
-           " gagne.";
+    std::string text =
+        winner + " a aligné 5 pierres. " + defender + " a un tour pour casser l'alignement par une capture.";
+    if (withAdvice)
+        text += " Les cases violettes sont les captures qui le cassent, ou qui amènent " + defender + " à " +
+                std::to_string(Gomoku::CAPTURE_WIN) + " pierres capturées. Sinon, " + winner + " gagne.";
+    return text;
 }
 
 std::string openingHint(const Game& game, const GameConfig& config) {

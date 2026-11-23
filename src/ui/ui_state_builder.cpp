@@ -38,7 +38,8 @@ std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEn
         for (Position pos : win->stones) overlays.push_back({pos, Kind::WIN_LINE});
     if (const auto& pending = game.getPendingWin()) {
         for (Position pos : pending->stones) overlays.push_back({pos, Kind::ENDGAME});
-        for (Position pos : session.getHints().endgameCaptures) overlays.push_back({pos, Kind::ENDGAME});
+        if (coachEnabled)  // where to capture is advice
+            for (Position pos : session.getHints().endgameCaptures) overlays.push_back({pos, Kind::ENDGAME});
     }
     if (!coachEnabled || game.isGameOver()) return overlays;
 
@@ -143,7 +144,8 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     }
     if (const std::string hint = Labels::openingHint(game, session.getConfig()); !hint.empty())
         state.openingHint = hint;
-    if (const auto& pending = game.getPendingWin()) state.warning = Labels::endgameWarning(pending->winner);
+    if (const auto& pending = game.getPendingWin())
+        state.warning = Labels::endgameWarning(pending->winner, view.coachEnabled);
     if ((view.coachEnabled || view.debugEnabled) && state.hoverPos)
         state.hoveredCell = buildCellInfo(session, *state.hoverPos, debug);
 
