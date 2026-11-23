@@ -10,7 +10,7 @@
 namespace {
 
 constexpr const char* WINDOW_TITLE = "Gomoku";
-constexpr const char* FONT_PATH = "assets/fonts/Roboto-VariableFont_wdth,wght.ttf";
+constexpr const char* FONT_PATH = "assets/fonts/OpenSans.ttf";
 constexpr unsigned FRAMERATE = 60u;
 constexpr float ASPECT_RATIO = Layout::WINDOW_W / Layout::WINDOW_H;
 constexpr float ASPECT_TOLERANCE = 0.01f;
