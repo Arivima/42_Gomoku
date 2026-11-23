@@ -65,8 +65,11 @@ inline bool hasEndgameCapture(const Board& board, Player defender) {
     return !findEndgameCaptures(board, defender).empty();
 }
 
-// Coach overlay: open threes / fours of the opponent, and pairs of `perspective`
-// that the opponent can capture on the next move.
-std::vector<Position> findThreats(const Board& board, Player perspective);
+// Coach: what threatens `perspective` on the next move.
+struct Threats {
+    std::vector<Position> stones;        // opponent stones in an open three or a four
+    std::vector<Position> captureCells;  // empty cells where the opponent would capture a pair of `perspective`
+};
+Threats findThreats(const Board& board, Player perspective);
 
 }  // namespace Rules

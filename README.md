@@ -43,15 +43,15 @@ Lancer une partie des tests : `./bin/GomokuTests --gtest_filter=GameEndgameTest.
 | Plateau 19×19 et interface graphique jouable | ✅ | Écran de démarrage, puis clic sur une intersection |
 | Partie contre l'IA | ✅ | Écran de démarrage : « Humain contre IA », choix de qui commence ; le panneau indique qui joue Noir et Blanc |
 | IA Min-Max, profondeur ≥ 10 | ✅ | Negamax avec élagage alpha-bêta, approfondi coup par coup jusqu'à 10 (voir « Comment l'IA réfléchit »). La profondeur atteinte s'affiche dans le panneau à chaque coup ; elle est plus faible quand le coup est forcé ou la partie déjà décidée |
-| Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Temps de réflexion de l'IA » : dernier, min, max, moyenne ; la moyenne passe en rouge au-delà de 500 ms |
-| Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, cercles verts = coups suggérés (ceux à 10 % ou moins du meilleur score, 5 au plus), temps de calcul affiché |
-| Victoire par alignement de 5 pierres ou plus | ✅ | En fin de partie, l'alignement gagnant est entouré en bleu |
+| Temps moyen de l'IA < 500 ms, timer affiché | ✅ | Panneau « Réflexion de l'IA » : dernier coup et moyenne, qui passe en rouge au-delà de 500 ms ; le temps de chaque coup est dans l'historique (`H`) |
+| Hotseat (2 humains) avec suggestion de coups | ✅ | « Humain contre humain » : le coach est actif d'office, pastilles vertes numérotées = coups suggérés (ceux à 10 % ou moins du meilleur score, 5 au plus), listés dans le panneau avec ce que vaut chacun, temps de calcul affiché |
+| Victoire par alignement de 5 pierres ou plus | ✅ | En fin de partie, un trait traverse l'alignement gagnant |
 | Captures de paires (et seulement de paires) | ✅ | Une croix rouge marque les pierres capturées ; l'historique (`H`) liste les cases prises |
 | Victoire à 10 pierres capturées | ✅ | Panneau « Captures » : `n / 10` pour chaque joueur |
-| Capture de fin de partie (casser un alignement, ou gagner si 4 paires déjà perdues) | ✅ | L'alignement menacé et les coups qui le cassent sont entourés en violet, un encadré explique qui doit jouer quoi |
-| Double-trois interdit (sauf s'il capture) | ✅ | Coup refusé avec la popup « Double-trois interdit » ; avec le coach, ces cases sont entourées en rouge |
+| Capture de fin de partie (casser un alignement, ou gagner si 4 paires déjà perdues) | ✅ | Un trait violet traverse l'alignement menacé et un encadré dit qui a un tour pour le casser ; avec le coach, les captures qui le cassent sont marquées |
+| Double-trois interdit (sauf s'il capture) | ✅ | Coup refusé avec la popup « Double-trois interdit » ; avec le coach, ces cases portent un sens interdit |
 | Le programme ne plante pas | ✅ | 164 tests unitaires (`make test`) sur les règles, l'IA et le déroulé de partie |
-| Processus de debug du raisonnement de l'IA pendant qu'elle réfléchit (recommandé) | ✅ | Touche `D` : pendant la recherche, profondeur, positions évaluées et meilleur coup provisoire en direct ; ensuite la ligne de jeu prévue (pierres numérotées), la heat map des coups étudiés, le top 5 classé, temps, profondeur et positions évaluées |
+| Processus de debug du raisonnement de l'IA pendant qu'elle réfléchit (recommandé) | ✅ | Touche `D` : pendant la recherche, profondeur, positions évaluées et meilleur coup provisoire en direct ; ensuite les coups étudiés avec leur rang et ce que vaut chacun (« gagne en 3 coups », « retard de 56 »), et la ligne de jeu prévue (pierres numérotées). Le temps, la profondeur et le nombre de positions de chaque coup sont dans l'historique (`H`) |
 
 ### Bonus
 
@@ -61,7 +61,7 @@ Le sujet compte au plus 5 bonus.
 |-------|------------------|-----------------|
 | Coach contre l'IA | Suggestions, menaces, cases interdites, numéros de coups, légalité de la case survolée | Touche `C` |
 | Annuler / rétablir | Retour exact à n'importe quel coup ; contre l'IA, revient directement au tour de l'humain | Flèches gauche / droite |
-| Historique des coups | Heure, joueur, couleur, case et captures de chaque coup, défilable | Touche `H` |
+| Historique des coups | Heure, joueur, couleur, case, temps de recherche, profondeur, positions évaluées et captures de chaque coup, défilable | Touche `H` |
 | Aides visuelles aux règles | Alignement gagnant, pierres capturées, capture de fin de partie, compteur de tours, légende complète | Toujours visibles |
 | IA non bloquante | La recherche tourne en arrière-plan : la fenêtre reste fluide pendant que l'IA réfléchit | Pendant le tour de l'IA |
 | Règles d'ouverture Pro, Swap, Swap2 | **Pro** : la première pierre noire au centre, la deuxième à 3 cases ou plus du centre. **Swap** : le premier joueur pose 3 pierres (noire, blanche, noire), l'autre choisit sa couleur. **Swap2** : l'autre peut aussi poser 2 pierres de plus (blanche, noire) et laisser le premier choisir. L'IA sait poser l'ouverture et choisir sa couleur | Écran de démarrage : « Règle d'ouverture » ; un encadré du panneau dit qui doit faire quoi, un carré rouge guide la règle Pro, le choix de couleur se fait par boutons en bas du plateau. Annuler revient d'abord sur le choix de couleur |
@@ -83,7 +83,7 @@ animaux qui flottent aussi sur la fenêtre ; la même touche revient au thème n
 | Flèche gauche | Annuler le dernier coup (contre l'IA : jusqu'au tour de l'humain) |
 | Flèche droite | Rétablir |
 | `C` | Coach : suggestions, menaces, cases interdites, numéros de coups |
-| `D` | Debug : raisonnement de l'IA (recherche en direct, heat map, top 5, statistiques de recherche) |
+| `D` | Debug : raisonnement de l'IA (recherche en direct, coups étudiés, ligne de jeu prévue) |
 | `I` | Règles de la partie |
 | `H` | Historique des coups (flèches haut / bas ou molette pour défiler) |
 | `P` | Thème clair / sombre |
@@ -93,19 +93,23 @@ Quand une popup est ouverte, n'importe quelle touche ou un clic la ferme (sauf h
 
 ## Légende du plateau
 
+Chaque forme a un sens : un trait pour un alignement, une croix pour une capture, une pastille pour un coup à
+jouer, un cercle pour une menace. La légende est rappelée en bas de la fenêtre.
+
 | Marque | Signification | Visible |
 |--------|---------------|---------|
-| Cercle jaune | Dernier coup joué | Toujours |
-| Cercle bleu | Alignement gagnant | Fin de partie |
+| Point sur une pierre (ou son numéro en couleur) | Dernier coup joué | Toujours |
+| Trait vert | Alignement gagnant | Fin de partie |
+| Trait violet | Alignement de 5 qui peut encore être cassé par une capture | Capture de fin de partie |
 | Croix rouge | Pierre capturée au dernier coup | Après une capture |
-| Cercle violet | Alignement qui peut encore être cassé, et cases qui le cassent | Capture de fin de partie |
-| Cercle vert | Coup suggéré : à 10 % ou moins du meilleur score de l'IA (5 au plus) | Coach |
-| Cercle orange | Menace (trois ou quatre ouverts adverses, paire capturable) | Coach |
-| Cercle rouge | Double-trois interdit pour le joueur courant | Coach |
 | Carré rouge | Zone où la deuxième pierre noire est interdite | Ouverture Pro, 3e coup |
-| Pastilles bleu → rouge | Coups étudiés par l'IA, du moins bon au meilleur | Debug |
+| Pastille verte numérotée | Coup suggéré (1 = le meilleur) : à 10 % ou moins du meilleur score de l'IA, 5 au plus | Coach |
+| Cercle orange | Pierres adverses qui menacent (trois ou quatre ouverts) | Coach |
+| Croix orange | Case où l'adversaire capturerait une de vos paires | Coach |
+| Sens interdit rouge | Double-trois interdit pour le joueur courant | Coach |
+| Pastille violette | Capture qui casse l'alignement adverse | Coach, capture de fin de partie |
+| Pastille grise numérotée | Coup étudié par l'IA, par rang | Debug |
 | Pierres translucides numérotées | Ligne de jeu prévue par l'IA : son coup, la réponse attendue, etc. | Debug |
-| Badges dorés 1 à 5 | Meilleurs coups de l'IA, classés | Debug |
 
 ---
 

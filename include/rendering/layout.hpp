@@ -12,12 +12,12 @@ namespace Layout {
 inline constexpr float WINDOW_W = 1200.f;
 inline constexpr float WINDOW_H = 820.f;
 
-inline constexpr float BOTTOM_BAR_H = 52.f;  // two rows: legend, shortcuts
+inline constexpr float BOTTOM_BAR_H = 78.f;  // three rows: legend of the game, of the coach and debug marks, shortcuts
 inline constexpr float PANEL_X = 810.f;      // left edge of the side panel content
 inline constexpr float PANEL_W = 380.f;
 inline constexpr float PANEL_MARGIN = 15.f;  // the panel background starts this far left of PANEL_X
 
-inline constexpr float CELL_SIZE = 39.f;
+inline constexpr float CELL_SIZE = 38.f;
 inline constexpr float BOARD_PADDING = 20.f;  // wood around the grid
 inline constexpr float GRID_SIZE = CELL_SIZE * (Gomoku::BOARD_SIZE - 1);
 // Top-left intersection, so that the grid is centred left of the panel and above the bottom bar.

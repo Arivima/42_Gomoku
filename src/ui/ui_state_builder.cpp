@@ -6,8 +6,6 @@
 
 namespace {
 
-constexpr std::size_t DEBUG_CANDIDATES = 5;
-
 // Stones on the board, each with the number of the move that placed it.
 std::vector<UIState::Stone> buildStones(const Game& game) {
     std::array<int, Gomoku::CELL_COUNT> moveNumbers{};
@@ -22,33 +20,12 @@ std::vector<UIState::Stone> buildStones(const Game& game) {
     return stones;
 }
 
-// Always: the last move, the stones it captured and the winning line. With the coach: threats,
-// forbidden cells and suggested moves.
-std::vector<UIState::Overlay> buildOverlays(const Session& session, bool coachEnabled) {
-    using Kind = UIState::OverlayKind;
-    const Game& game = session.getGame();
-    std::vector<UIState::Overlay> overlays;
-
-    if (!game.getMoveHistory().empty()) {
-        const MoveRecord& last = game.getMoveHistory().back();
-        overlays.push_back({last.pos, Kind::LAST_MOVE});
-        for (Position pos : last.captured) overlays.push_back({pos, Kind::CAPTURED});
-    }
-    if (const auto& win = game.getWinInfo(); win && !win->byCaptureWin)
-        for (Position pos : win->stones) overlays.push_back({pos, Kind::WIN_LINE});
-    if (const auto& pending = game.getPendingWin()) {
-        for (Position pos : pending->stones) overlays.push_back({pos, Kind::ENDGAME});
-        if (coachEnabled)  // where to capture is advice
-            for (Position pos : session.getHints().endgameCaptures) overlays.push_back({pos, Kind::ENDGAME});
-    }
-    if (!coachEnabled || game.isGameOver()) return overlays;
-
-    for (Position pos : session.getHints().threats) overlays.push_back({pos, Kind::THREAT});
-    for (Position pos : session.getHints().forbidden) overlays.push_back({pos, Kind::FORBIDDEN});
-    if (const Session::SearchResult* analysis = session.getAnalysis())
-        for (const MoveScore& suggestion : selectSuggestions(analysis->scores))
-            overlays.push_back({suggestion.pos, Kind::SUGGESTION});
-    return overlays;
+// The moves of a search as ranked moves, best first.
+std::vector<UIState::RankedMove> rankMoves(const MoveScores& scores) {
+    std::vector<UIState::RankedMove> moves;
+    for (std::size_t i = 0; i < scores.size(); ++i)
+        moves.push_back({scores[i].pos, static_cast<int>(i) + 1, Labels::scoreMeaning(scores[i].score)});
+    return moves;
 }
 
 // Debug view: with an AI, the search it played its last move from (no extra search);
@@ -58,17 +35,15 @@ const Session::SearchResult* debugSearch(const Session& session) {
     return session.getAnalysis();
 }
 
-// Legality of the hovered cell; with the debug view, also its score in the debug search.
+// Legality of the hovered cell; with the debug view, also what the debug search thinks of it.
 UIState::CellInfo buildCellInfo(const Session& session, Position pos, const Session::SearchResult* debug) {
     const MoveFailReason reason = session.getGame().checkMoveValidity(pos);
     const bool legal = (reason == MoveFailReason::NONE);
-
-    std::optional<int> score;
+    UIState::CellInfo info{Labels::coord(pos), legal, legal ? "coup autorisé" : Labels::failReason(reason), ""};
     if (debug)
         for (const MoveScore& s : debug->scores)
-            if (s.pos == pos) score = s.score;
-
-    return {Labels::coord(pos), legal, legal ? "coup autorisé" : Labels::failReason(reason), score};
+            if (s.pos == pos) info.evaluation = Labels::scoreMeaning(s.score);
+    return info;
 }
 
 // "capture H9 H10" when the move captured, empty otherwise.
@@ -115,16 +90,35 @@ UIState buildUIState(const Session& session, const ViewState& view) {
     // Board
     state.stones = buildStones(game);
     state.showMoveNumbers = view.coachEnabled;
-    state.overlays = buildOverlays(session, view.coachEnabled);
     state.currentPlayer = game.getCurrentPlayer();
-    state.showProZone = game.getOpeningRule() == OpeningRule::PRO && game.getMoveCount() == 2 && !game.isGameOver();
     if (view.hoverPos && board.getCell(*view.hoverPos) == Cell::EMPTY && !game.isGameOver())
         state.hoverPos = view.hoverPos;
     state.showGhost = !session.isAiTurn() && !game.getChooser();
+
+    // Facts of the game
+    if (!game.getMoveHistory().empty()) {
+        state.lastMove = game.getMoveHistory().back().pos;
+        state.capturedStones = game.getMoveHistory().back().captured;
+    }
+    if (const auto& win = game.getWinInfo()) state.winLine = win->stones;
+    if (const auto& pending = game.getPendingWin()) state.pendingLine = pending->stones;
+    state.showProZone = game.getOpeningRule() == OpeningRule::PRO && game.getMoveCount() == 2 && !game.isGameOver();
+
+    // Coach
+    if (view.coachEnabled && !game.isGameOver()) {
+        const Session::PositionHints& hints = session.getHints();
+        state.forbidden = hints.forbidden;
+        state.threats = hints.threats.stones;
+        state.captureRisks = hints.threats.captureCells;
+        state.savingCaptures = hints.endgameCaptures;
+        if (const Session::SearchResult* analysis = session.getAnalysis())
+            state.suggestions = rankMoves(selectSuggestions(analysis->scores));
+    }
+
+    // Debug
     const Session::SearchResult* debug = view.debugEnabled ? debugSearch(session) : nullptr;
     if (debug) {
-        state.heatMap = debug->scores;
-        state.topCandidates = topMoves(debug->scores, DEBUG_CANDIDATES);
+        state.studiedMoves = rankMoves(debug->scores);
         for (std::size_t i = 0; i < debug->line.size(); ++i)
             state.expectedLine.push_back(
                 {debug->line[i], i % 2 == 0 ? debug->player : opponent(debug->player), static_cast<int>(i) + 1});

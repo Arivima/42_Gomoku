@@ -56,6 +56,11 @@ void rect(const RenderContext& ctx, sf::FloatRect area, sf::Color fill, sf::Colo
           float outlineThickness = 0.f);
 
 void ring(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color color, float thickness);
+void disc(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color color);
+void line(const RenderContext& ctx, sf::Vector2f from, sf::Vector2f to, float thickness, sf::Color color);
+// A cross of the given font size (captures), and a no-entry sign (forbidden move).
+void cross(const RenderContext& ctx, sf::Vector2f center, unsigned size, sf::Color color);
+void noEntry(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color color);
 
 // A stone: a disc with an outline, or its image when the context has stone images.
 void stone(const RenderContext& ctx, sf::Vector2f center, float radius, Player player);

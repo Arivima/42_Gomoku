@@ -87,6 +87,32 @@ void ring(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color
     ctx.target.draw(shape);
 }
 
+void disc(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color color) {
+    ShapeBatch batch;
+    batch.disc(center, radius, color);
+    batch.draw(ctx);
+}
+
+void line(const RenderContext& ctx, sf::Vector2f from, sf::Vector2f to, float thickness, sf::Color color) {
+    const sf::Vector2f delta = to - from;
+    sf::RectangleShape shape({delta.length(), thickness});
+    shape.setOrigin({0.f, thickness / 2.f});
+    shape.setPosition(from);
+    shape.setRotation(delta.angle());
+    shape.setFillColor(color);
+    ctx.target.draw(shape);
+}
+
+void cross(const RenderContext& ctx, sf::Vector2f center, unsigned size, sf::Color color) {
+    centeredText(ctx, "×", size, center, color);
+}
+
+void noEntry(const RenderContext& ctx, sf::Vector2f center, float radius, sf::Color color) {
+    disc(ctx, center, radius, color);
+    rect(ctx, {center - sf::Vector2f{radius * 0.6f, radius * 0.2f}, {radius * 1.2f, radius * 0.4f}},
+         ctx.palette.textOnAccent);
+}
+
 void stone(const RenderContext& ctx, sf::Vector2f center, float radius, Player player) {
     if (const sf::Texture* texture = ctx.stoneImages[player == Player::BLACK ? 0 : 1]) {
         image(ctx, *texture, center, 2.f * (radius + STONE_OUTLINE));

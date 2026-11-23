@@ -1,8 +1,11 @@
 #include "ui/labels.hpp"
 
+#include <cstdlib>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+
+#include "ai/search.hpp"
 
 namespace Labels {
 
@@ -87,6 +90,16 @@ std::string duration(float ms) {
         out << static_cast<int>(ms + 0.5f);
     out << " ms";
     return out.str();
+}
+
+// A search score for the player to move, in words: how soon the game is won or lost when the
+// search saw it, otherwise by how much the position leans.
+std::string scoreMeaning(int score) {
+    const auto moves = [](int count) { return std::to_string(count) + (count > 1 ? " coups" : " coup"); };
+    if (score > Search::WIN - 1000) return "gagne en " + moves((Search::WIN - score + 1) / 2);
+    if (score < 1000 - Search::WIN) return "perd en " + moves((Search::WIN + score) / 2);
+    if (score == 0) return "égal";
+    return (score > 0 ? "avantage de " : "retard de ") + std::to_string(std::abs(score));
 }
 
 std::string number(long long value) {

@@ -7,18 +7,24 @@
 
 namespace {
 
-constexpr unsigned FONT_SIZE = 13u;
+constexpr unsigned FONT_SIZE = Layout::FONT_TEXT;
 constexpr unsigned CROSS_FONT_SIZE = 20u;
 constexpr float PADDING_X = 20.f;
-constexpr float ROW_H = Layout::BOTTOM_BAR_H / 2.f;
+constexpr float ROW_H = Layout::BOTTOM_BAR_H / 3.f;
 constexpr float GLYPH_RADIUS = 7.f;
 constexpr float RING_THICKNESS = 2.f;
+constexpr float LINE_THICKNESS = 4.f;
 constexpr float GLYPH_GAP = 6.f;                // between a glyph and its label
 constexpr float ITEM_GAP = 22.f;                // between two legend items or shortcuts
 constexpr float TEXT_RAISE = 0.7f * FONT_SIZE;  // from a row's centre to the top of its text
 
-// How a board mark looks in the legend.
-enum class Glyph { RING, CROSS, DISC, HEAT, SQUARE };
+sf::Color withAlpha(sf::Color color, std::uint8_t alpha) {
+    color.a = alpha;
+    return color;
+}
+
+// How a board mark looks in the legend: the same shapes as on the board.
+enum class Glyph { DOT, LINE, CROSS, NO_ENTRY, RING, DISC, SQUARE };
 
 struct LegendItem {
     Glyph glyph;
@@ -26,63 +32,67 @@ struct LegendItem {
     const char* label;
 };
 
-sf::Color withAlpha(sf::Color color, std::uint8_t alpha) {
-    color.a = alpha;
-    return color;
-}
-
-// Draws the glyph centred on `center`; returns its width.
-float drawGlyph(const RenderContext& ctx, const LegendItem& item, sf::Vector2f center) {
-    ShapeBatch shapes;
+void drawGlyph(const RenderContext& ctx, const LegendItem& item, sf::Vector2f center) {
+    const sf::Vector2f half{GLYPH_RADIUS, GLYPH_RADIUS};
     switch (item.glyph) {
+        case Glyph::DOT:
+            Draw::disc(ctx, center, GLYPH_RADIUS / 2.f, item.color);
+            break;
+        case Glyph::LINE:
+            Draw::line(ctx, center - sf::Vector2f{GLYPH_RADIUS, 0.f}, center + sf::Vector2f{GLYPH_RADIUS, 0.f},
+                       LINE_THICKNESS, item.color);
+            break;
+        case Glyph::CROSS:
+            Draw::cross(ctx, center, CROSS_FONT_SIZE, item.color);
+            break;
+        case Glyph::NO_ENTRY:
+            Draw::noEntry(ctx, center, GLYPH_RADIUS, item.color);
+            break;
         case Glyph::RING:
             Draw::ring(ctx, center, GLYPH_RADIUS, item.color, RING_THICKNESS);
-            return 2.f * GLYPH_RADIUS;
-        case Glyph::CROSS:
-            Draw::centeredText(ctx, "×", CROSS_FONT_SIZE, center, item.color);
-            return 2.f * GLYPH_RADIUS;
-        case Glyph::SQUARE:
-            Draw::rect(ctx,
-                       {center - sf::Vector2f{GLYPH_RADIUS, GLYPH_RADIUS}, {2.f * GLYPH_RADIUS, 2.f * GLYPH_RADIUS}},
-                       sf::Color::Transparent, item.color, RING_THICKNESS);
-            return 2.f * GLYPH_RADIUS;
+            break;
         case Glyph::DISC:
-            shapes.disc(center, GLYPH_RADIUS, item.color);
-            shapes.draw(ctx);
-            return 2.f * GLYPH_RADIUS;
-        case Glyph::HEAT:  // low score, then high score, as in the heat map (more opaque to stay readable)
-            shapes.disc(center, GLYPH_RADIUS, withAlpha(ctx.palette.heatLow, 170));
-            shapes.disc(center + sf::Vector2f{2.f * GLYPH_RADIUS + 2.f, 0.f}, GLYPH_RADIUS,
-                        withAlpha(ctx.palette.heatHigh, 170));
-            shapes.draw(ctx);
-            return 4.f * GLYPH_RADIUS + 2.f;
+            Draw::disc(ctx, center, GLYPH_RADIUS, item.color);
+            break;
+        case Glyph::SQUARE:
+            Draw::rect(ctx, {center - half, 2.f * half}, sf::Color::Transparent, item.color, RING_THICKNESS);
+            break;
     }
-    return 0.f;
 }
 
-// Every mark the board can show; the debug ones only while the debug view is on.
-void drawLegend(const RenderContext& ctx, const UIState& state, float centerY) {
-    const Palette& p = ctx.palette;
-    std::vector<LegendItem> items = {
-        {Glyph::RING, p.ringLastMove, "dernier coup"},    {Glyph::RING, p.ringWinLine, "alignement gagnant"},
-        {Glyph::CROSS, p.captureMark, "pierre capturée"}, {Glyph::RING, p.ringEndgame, "capture de fin"},
-        {Glyph::RING, p.ringSuggestion, "suggestion"},    {Glyph::RING, p.ringThreat, "menace"},
-        {Glyph::RING, p.ringForbidden, "double-trois"},
-    };
-    if (state.showProZone) items.push_back({Glyph::SQUARE, p.ringForbidden, "zone interdite (Pro)"});
-    if (state.debugEnabled) {
-        items.push_back({Glyph::DISC, p.candidateBadge, "top 5"});
-        items.push_back({Glyph::HEAT, sf::Color::Transparent, "score faible / fort"});
-        items.push_back({Glyph::DISC, withAlpha(p.stoneWhite, 150), "ligne prévue"});
-    }
-
+void drawLegendRow(const RenderContext& ctx, const std::vector<LegendItem>& items, float centerY) {
     float x = PADDING_X;
     for (const LegendItem& item : items) {
-        const float glyphW = drawGlyph(ctx, item, {x + GLYPH_RADIUS, centerY});
-        const float labelW =
-            Draw::text(ctx, item.label, FONT_SIZE, {x + glyphW + GLYPH_GAP, centerY - TEXT_RAISE}, p.textSecondary);
-        x += glyphW + GLYPH_GAP + labelW + ITEM_GAP;
+        drawGlyph(ctx, item, {x + GLYPH_RADIUS, centerY});
+        const float labelX = x + 2.f * GLYPH_RADIUS + GLYPH_GAP;
+        x = labelX + Draw::text(ctx, item.label, FONT_SIZE, {labelX, centerY - TEXT_RAISE}, ctx.palette.textSecondary) +
+            ITEM_GAP;
     }
+}
+
+// Every mark the board can show: the facts of the game always, the coach's and the debug view's
+// marks while they are on.
+void drawLegend(const RenderContext& ctx, const UIState& state, float firstRowY) {
+    const Palette& p = ctx.palette;
+    std::vector<LegendItem> game = {{Glyph::DOT, p.markLastMove, "dernier coup"},
+                                    {Glyph::LINE, p.markWinLine, "alignement gagnant"},
+                                    {Glyph::LINE, p.markEndgame, "alignement qui peut être cassé"},
+                                    {Glyph::CROSS, p.markCaptured, "pierre capturée"}};
+    if (state.showProZone) game.push_back({Glyph::SQUARE, p.markForbidden, "zone interdite (Pro)"});
+
+    std::vector<LegendItem> aids;
+    if (state.coachEnabled)
+        aids = {{Glyph::DISC, p.markSuggestion, "coup suggéré"},
+                {Glyph::RING, p.markThreat, "menace adverse"},
+                {Glyph::CROSS, p.markThreat, "paire en danger"},
+                {Glyph::NO_ENTRY, p.markForbidden, "double-trois interdit"},
+                {Glyph::DISC, p.markEndgame, "capture qui sauve"}};
+    if (state.debugEnabled) {
+        aids.push_back({Glyph::DISC, p.markStudied, "coup étudié par l'IA"});
+        aids.push_back({Glyph::DISC, withAlpha(p.stoneWhite, 150), "ligne prévue"});
+    }
+    drawLegendRow(ctx, game, firstRowY);
+    drawLegendRow(ctx, aids, firstRowY + ROW_H);
 }
 
 // "Échap quitter", "C coach"...: the key in plain text, its action dimmed.
@@ -114,8 +124,8 @@ void drawBottomBar(const RenderContext& ctx, const UIState& state) {
     const Palette& p = ctx.palette;
     const float top = WINDOW_H - BOTTOM_BAR_H;
 
-    Draw::rect(ctx, {{0.f, top}, {WINDOW_W, BOTTOM_BAR_H}}, p.surfaceSecondary);
+    Draw::rect(ctx, {{0.f, top}, {WINDOW_W, BOTTOM_BAR_H}}, p.surface);
     Draw::rect(ctx, {{0.f, top}, {WINDOW_W, 1.f}}, p.border);
     drawLegend(ctx, state, top + ROW_H / 2.f);
-    drawShortcuts(ctx, state, top + ROW_H * 1.5f);
+    drawShortcuts(ctx, state, top + ROW_H * 2.5f);
 }

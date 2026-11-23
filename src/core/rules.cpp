@@ -142,14 +142,11 @@ std::vector<Position> findEndgameCaptures(const Board& board, Player defender) {
     return saving;
 }
 
-std::vector<Position> findThreats(const Board& board, Player perspective) {
+Threats findThreats(const Board& board, Player perspective) {
     const Cell opp = playerToCell(opponent(perspective));
-    std::vector<Position> threats;
-    auto addRun = [&](Position start, Direction d, int length) {
-        for (int k = 0; k < length; ++k) {
-            const Position p = start.moved(d, k);
-            if (std::find(threats.begin(), threats.end(), p) == threats.end()) threats.push_back(p);
-        }
+    Threats threats;
+    const auto addOnce = [](std::vector<Position>& list, Position p) {
+        if (std::find(list.begin(), list.end(), p) == list.end()) list.push_back(p);
     };
 
     for (Position start : ALL_POSITIONS) {
@@ -168,11 +165,11 @@ std::vector<Position> findThreats(const Board& board, Player perspective) {
             if (cell == opp) {
                 const bool openThree = length == 3 && openBefore && openAfter;
                 const bool openFour = length == 4 && (openBefore || openAfter);
-                if (openThree || openFour) addRun(start, d, length);
-            } else {
-                const bool capturable = length == 2 && ((board.getCell(before) == opp && openAfter) ||
-                                                        (openBefore && board.getCell(after) == opp));
-                if (capturable) addRun(start, d, length);
+                if (openThree || openFour)
+                    for (int k = 0; k < length; ++k) addOnce(threats.stones, start.moved(d, k));
+            } else if (length == 2) {  // own pair: flanked on one side, the other side free for the capture
+                if (board.getCell(before) == opp && openAfter) addOnce(threats.captureCells, after);
+                if (openBefore && board.getCell(after) == opp) addOnce(threats.captureCells, before);
             }
         }
     }

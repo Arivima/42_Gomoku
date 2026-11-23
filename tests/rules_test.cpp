@@ -80,31 +80,32 @@ TEST_F(RulesTest, HasEndgameCapture_FalseWhenCaptureLeavesTheFive) {
 TEST_F(RulesTest, FindThreats_OpponentOpenThree) {
     place(board, Player::WHITE, {{5, 5}, {6, 5}, {7, 5}});
 
-    auto threats = Rules::findThreats(board, Player::BLACK);
+    const Rules::Threats threats = Rules::findThreats(board, Player::BLACK);
 
-    EXPECT_EQ(threats.size(), 3u);
-    EXPECT_TRUE(contains(threats, {6, 5}));
+    EXPECT_EQ(threats.stones.size(), 3u);
+    EXPECT_TRUE(contains(threats.stones, {6, 5}));
+    EXPECT_TRUE(threats.captureCells.empty());
 }
 
 TEST_F(RulesTest, FindThreats_ClosedThreeIsIgnored) {
     place(board, Player::WHITE, {{5, 5}, {6, 5}, {7, 5}});
     place(board, Player::BLACK, {{4, 5}});
 
-    EXPECT_TRUE(Rules::findThreats(board, Player::BLACK).empty());
+    EXPECT_TRUE(Rules::findThreats(board, Player::BLACK).stones.empty());
 }
 
+// A pair of one's own that can be captured: the cell where the opponent would do it.
 TEST_F(RulesTest, FindThreats_OwnCapturablePair) {
     place(board, Player::BLACK, {{5, 5}, {6, 5}});
     place(board, Player::WHITE, {{4, 5}});
 
-    auto threats = Rules::findThreats(board, Player::BLACK);
+    const Rules::Threats threats = Rules::findThreats(board, Player::BLACK);
 
-    EXPECT_EQ(threats.size(), 2u);
-    EXPECT_TRUE(contains(threats, {5, 5}));
-    EXPECT_TRUE(contains(threats, {6, 5}));
+    EXPECT_TRUE(threats.stones.empty());
+    ASSERT_EQ(threats.captureCells.size(), 1u);
+    EXPECT_EQ(threats.captureCells.front(), (Position{7, 5}));
 }
 
-// B(7,10) and B(7,9) form a vertical pair flanked by W(7,8): playing (7,11) captures it and breaks the five.
 TEST_F(RulesTest, FindEndgameCaptures_ListsTheBreakingCapture) {
     place(board, Player::BLACK, {{5, 9}, {6, 9}, {7, 9}, {8, 9}, {9, 9}, {7, 10}});
     place(board, Player::WHITE, {{7, 8}});

@@ -32,8 +32,9 @@ constexpr float CAPTURE_COUNT_X = 80.f;
 
 constexpr float STATS_AVERAGE_X = 270.f;  // second value column of the AI timer
 
-constexpr float DEBUG_ROW_H = 20.f;
-constexpr float DEBUG_COLUMN_W = 190.f;
+constexpr std::size_t DEBUG_MOVES = 5;  // studied moves listed in the panel (all are on the board)
+constexpr float RANK_COORD_X = 24.f;
+constexpr float RANK_MEANING_X = 70.f;
 
 constexpr float WARNING_PADDING = 10.f;
 constexpr float WARNING_BODY_Y = 32.f;
@@ -159,20 +160,38 @@ float drawOpening(const RenderContext& ctx, const UIState& state, float y) {
 }
 
 float drawWarning(const RenderContext& ctx, const UIState& state, float y) {
-    return drawNote(ctx, y, "Capture de fin de partie", *state.warning, ctx.palette.warningBackground,
-                    ctx.palette.warningText);
+    return drawNote(ctx, y, "Capture de fin de partie", *state.warning, ctx.palette.surface, ctx.palette.markEndgame);
 }
 
 float drawCellInfo(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
     const UIState::CellInfo& info = *state.hoveredCell;
-    const sf::Vector2f label =
-        Draw::anchoredText(ctx, "Case " + info.coord + " : ", FONT_TEXT, {PANEL_X, y + 2.f}, p.text, {0.f, 0.f});
-    Draw::anchoredText(ctx, info.legality, FONT_TEXT, {PANEL_X + label.x + 4.f, y + 2.f},
-                       info.isLegal ? p.accentActive : p.accentDanger, {0.f, 0.f});
-    if (!info.score) return ROW_H;
-    Draw::text(ctx, "Score IA : " + std::to_string(*info.score), FONT_TEXT, {PANEL_X, y + ROW_H}, p.textSecondary);
+    Draw::text(ctx, "Case " + info.coord + " :", FONT_TEXT, {PANEL_X, y}, p.textSecondary);
+    Draw::text(ctx, info.legality, FONT_TEXT, {PANEL_X + VALUE_COLUMN, y},
+               info.isLegal ? p.accentActive : p.accentDanger);
+    if (info.evaluation.empty()) return ROW_H;
+    Draw::text(ctx, "Avis de l'IA :", FONT_TEXT, {PANEL_X, y + ROW_H}, p.textSecondary);
+    Draw::text(ctx, info.evaluation, FONT_TEXT, {PANEL_X + VALUE_COLUMN, y + ROW_H}, p.text);
     return 2 * ROW_H;
+}
+
+// The first `count` moves of a search, one per row: rank, cell, what the score means.
+float drawRankedMoves(const RenderContext& ctx, const std::vector<UIState::RankedMove>& moves, std::size_t count,
+                      float y) {
+    count = std::min(count, moves.size());
+    for (std::size_t i = 0; i < count; ++i) {
+        const float rowY = y + i * ROW_H;
+        Draw::text(ctx, std::to_string(moves[i].rank), FONT_TEXT, {PANEL_X, rowY}, ctx.palette.textSecondary);
+        Draw::text(ctx, Labels::coord(moves[i].pos), FONT_TEXT, {PANEL_X + RANK_COORD_X, rowY}, ctx.palette.text);
+        Draw::text(ctx, moves[i].meaning, FONT_TEXT, {PANEL_X + RANK_MEANING_X, rowY}, ctx.palette.text);
+    }
+    return count * ROW_H;
+}
+
+// Coach: the moves it suggests (green discs on the board), best first.
+float drawSuggestions(const RenderContext& ctx, const UIState& state, float y) {
+    Draw::text(ctx, "Coups suggérés par le coach", FONT_TEXT, {PANEL_X, y}, ctx.palette.markSuggestion);
+    return ROW_H + drawRankedMoves(ctx, state.suggestions, state.suggestions.size(), y + ROW_H);
 }
 
 // Debug: the search running right now, refreshed every frame.
@@ -181,33 +200,31 @@ float drawLiveSearch(const RenderContext& ctx, const UIState& state, float y) {
     const UIState::LiveSearchInfo& live = *state.liveSearch;
     Draw::text(ctx, "Recherche en cours", FONT_TEXT, {PANEL_X, y}, p.accent);
     Draw::text(ctx, searchSummary(live.search), FONT_TEXT, {PANEL_X, y + ROW_H}, p.text);
-    const std::string best = live.bestCoord.empty()
-                                 ? "aucun pour l'instant"
-                                 : live.bestCoord + "  (score " + std::to_string(live.bestScore) + ")";
+    const std::string best =
+        live.bestCoord.empty() ? "aucun pour l'instant" : live.bestCoord + ", " + Labels::scoreMeaning(live.bestScore);
     Draw::text(ctx, "Meilleur coup provisoire : " + best, FONT_TEXT, {PANEL_X, y + 2 * ROW_H}, p.textSecondary);
     return 3 * ROW_H;
 }
 
-// Debug: the search behind the heat map, and its best moves in two columns ("1.  J8   score 420").
+// Debug: what the AI looked at (gray discs on the board): its best moves, and the line of play
+// it expects. The search's time and depth are only repeated here when no other block shows them.
 float drawDebug(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
-    const UIState::SearchInfo& search = *state.debugSearch;
-    Draw::text(ctx, involvesAi(state.config.mode) ? "Recherche du dernier coup de l'IA" : "Recherche de la position",
+    const float top = y;
+    Draw::text(ctx,
+               involvesAi(state.config.mode) ? "Coups étudiés par l'IA à son dernier coup"
+                                             : "Coups étudiés par l'IA pour cette position",
                FONT_TEXT, {PANEL_X, y}, p.accent);
-    Draw::text(ctx, searchSummary(search), FONT_TEXT, {PANEL_X, y + ROW_H}, p.text);
-
-    for (std::size_t rank = 0; rank < state.topCandidates.size(); ++rank) {
-        const MoveScore& move = state.topCandidates[rank];
-        const sf::Vector2f pos{PANEL_X + (rank % 2) * DEBUG_COLUMN_W, y + 2 * ROW_H + (rank / 2) * DEBUG_ROW_H};
-        Draw::text(ctx, std::to_string(rank + 1) + ".  " + Labels::coord(move.pos), FONT_TEXT, pos, p.text);
-        Draw::text(ctx, "score " + std::to_string(move.score), FONT_TEXT, pos + sf::Vector2f{60.f, 0.f},
-                   p.textSecondary);
+    y += ROW_H;
+    if (!state.aiStats && !state.suggestionSearch) {
+        Draw::text(ctx, searchSummary(*state.debugSearch), FONT_TEXT, {PANEL_X, y}, p.textSecondary);
+        y += ROW_H;
     }
-    const std::size_t rows = (state.topCandidates.size() + 1) / 2;
+    y += drawRankedMoves(ctx, state.studiedMoves, DEBUG_MOVES, y);
     std::string line = "Ligne prévue :";
     for (const UIState::Stone& step : state.expectedLine) line += " " + Labels::coord(step.pos);
-    Draw::text(ctx, line, FONT_TEXT, {PANEL_X, y + 2 * ROW_H + rows * DEBUG_ROW_H + 4.f}, p.text);
-    return 3 * ROW_H + rows * DEBUG_ROW_H;
+    Draw::text(ctx, line, FONT_TEXT, {PANEL_X, y}, p.textSecondary);
+    return y + ROW_H - top;
 }
 
 }  // namespace
@@ -226,6 +243,7 @@ void drawPanel(const RenderContext& ctx, const UIState& state) {
     if (state.suggestionSearch) y += drawSection(ctx, state, y, drawSuggestionTime);
     if (state.openingHint) y += drawSection(ctx, state, y, drawOpening);
     if (state.warning) y += drawSection(ctx, state, y, drawWarning);
+    if (!state.suggestions.empty()) y += drawSection(ctx, state, y, drawSuggestions);
     if (state.hoveredCell) y += drawSection(ctx, state, y, drawCellInfo);
     if (state.liveSearch) y += drawSection(ctx, state, y, drawLiveSearch);
     if (state.debugSearch) drawSection(ctx, state, y, drawDebug);

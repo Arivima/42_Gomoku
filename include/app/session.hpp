@@ -46,7 +46,7 @@ public:
     // Board hints of the current position, computed once per position.
     struct PositionHints {
         std::vector<Position> forbidden;        // double-threes for the player to move (coach)
-        std::vector<Position> threats;          // (coach)
+        Rules::Threats threats;                 // (coach)
         std::vector<Position> endgameCaptures;  // captures that answer a pending five
     };
 

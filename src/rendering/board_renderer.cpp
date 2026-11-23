@@ -14,16 +14,17 @@ constexpr float LINE_WIDTH = 1.5f;
 constexpr float STONE_RADIUS = 13.f;
 constexpr float STAR_RADIUS = 4.f;
 constexpr int STAR_POINTS[] = {3, 9, 15};  // 4th, 10th and 16th lines
-constexpr float LABEL_OFFSET = 18.f;
+constexpr float LABEL_OFFSET = 22.f;
 constexpr unsigned LABEL_FONT_SIZE = 14u;
 constexpr unsigned SMALL_FONT_SIZE = 10u;  // move numbers, candidate ranks
-constexpr unsigned CAPTURE_MARK_FONT_SIZE = 26u;
+constexpr unsigned CROSS_FONT_SIZE = 26u;
 constexpr std::uint8_t GHOST_ALPHA = 100;
 constexpr std::uint8_t EXPECTED_ALPHA = 150;
 constexpr float RING_RADIUS = STONE_RADIUS + 1.f;
 constexpr float RING_THICKNESS = 3.f;
-constexpr float HEAT_DOT_RADIUS = STONE_RADIUS * 0.65f;
-constexpr float BADGE_RADIUS = STONE_RADIUS * 0.55f;
+constexpr float MOVE_DISC_RADIUS = 9.f;
+constexpr float DOT_RADIUS = 4.f;
+constexpr float LINE_MARK_THICKNESS = 5.f;
 
 // Wood, grid lines and star points.
 void addGrid(ShapeBatch& shapes, const Palette& p) {
@@ -48,94 +49,76 @@ void drawCoordinates(const RenderContext& ctx) {
     }
 }
 
+bool isFree(const UIState& state, Position pos) {
+    return std::none_of(state.stones.begin(), state.stones.end(),
+                        [&](const UIState::Stone& stone) { return stone.pos == pos; });
+}
+
+// Each stone's move number; the last move's in the mark color.
 void drawMoveNumbers(const RenderContext& ctx, const UIState& state) {
     if (!state.showMoveNumbers) return;
     for (const UIState::Stone& stone : state.stones) {
         if (stone.moveNumber == 0) continue;
-        const sf::Color color = stone.player == Player::BLACK ? ctx.palette.stoneWhite : ctx.palette.stoneBlack;
+        sf::Color color = stone.player == Player::BLACK ? ctx.palette.stoneWhite : ctx.palette.stoneBlack;
+        if (state.lastMove && stone.pos == *state.lastMove) color = ctx.palette.markLastMove;
         Draw::centeredText(ctx, std::to_string(stone.moveNumber), SMALL_FONT_SIZE, boardToScreen(stone.pos), color);
     }
 }
 
-// Linear blend from `a` (t = 0) to `b` (t = 1).
-sf::Color mix(sf::Color a, sf::Color b, float t) {
-    auto channel = [t](std::uint8_t from, std::uint8_t to) {
-        return static_cast<std::uint8_t>(from + (static_cast<float>(to) - from) * t);
+// Alignments are lines: the winning one, and the five that can still be broken.
+void drawLines(const RenderContext& ctx, const UIState& state) {
+    const auto line = [&](const std::vector<Position>& stones, sf::Color color) {
+        if (stones.size() < 2) return;
+        Draw::line(ctx, boardToScreen(stones.front()), boardToScreen(stones.back()), LINE_MARK_THICKNESS, color);
     };
-    return {channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), channel(a.a, b.a)};
+    line(state.winLine, ctx.palette.markWinLine);
+    line(state.pendingLine, ctx.palette.markEndgame);
 }
 
-// Debug: every scored move as a dot from red (best) to blue (worst), by rank rather than by score
-// (a winning score would flatten every other one), and the best candidates as numbered badges.
-void drawHeatMap(const RenderContext& ctx, const UIState& state) {
-    if (state.heatMap.empty()) return;
-    ShapeBatch shapes;
-    const float last = static_cast<float>(state.heatMap.size() - 1);
-    for (std::size_t rank = 0; rank < state.heatMap.size(); ++rank) {
-        const float t = last > 0.f ? 1.f - static_cast<float>(rank) / last : 1.f;
-        shapes.disc(boardToScreen(state.heatMap[rank].pos), HEAT_DOT_RADIUS,
-                    mix(ctx.palette.heatLow, ctx.palette.heatHigh, t));
-    }
-    for (const MoveScore& candidate : state.topCandidates)
-        shapes.disc(boardToScreen(candidate.pos), BADGE_RADIUS, ctx.palette.candidateBadge);
-    shapes.draw(ctx);
+// Marks on stones: a dot on the last move (unless its number shows it), a ring around threats.
+void drawStoneMarks(const RenderContext& ctx, const UIState& state) {
+    if (state.lastMove && !state.showMoveNumbers)
+        Draw::disc(ctx, boardToScreen(*state.lastMove), DOT_RADIUS, ctx.palette.markLastMove);
+    for (Position pos : state.threats)
+        Draw::ring(ctx, boardToScreen(pos), RING_RADIUS, ctx.palette.markThreat, RING_THICKNESS);
+}
 
-    for (std::size_t rank = 0; rank < state.topCandidates.size(); ++rank)
-        Draw::centeredText(ctx, std::to_string(rank + 1), SMALL_FONT_SIZE, boardToScreen(state.topCandidates[rank].pos),
-                           ctx.palette.candidateText);
+// Marks on empty cells. Crosses are captures (done: red, possible: orange), the no-entry sign a
+// forbidden move, discs are moves to play: numbered by rank for the AI's, plain for a saving capture.
+void drawCellMarks(const RenderContext& ctx, const UIState& state) {
+    const Palette& p = ctx.palette;
+    for (Position pos : state.capturedStones) Draw::cross(ctx, boardToScreen(pos), CROSS_FONT_SIZE, p.markCaptured);
+    for (Position pos : state.captureRisks) Draw::cross(ctx, boardToScreen(pos), CROSS_FONT_SIZE, p.markThreat);
+    for (Position pos : state.forbidden) Draw::noEntry(ctx, boardToScreen(pos), MOVE_DISC_RADIUS, p.markForbidden);
+
+    const auto ranked = [&](const std::vector<UIState::RankedMove>& moves, sf::Color color) {
+        for (const UIState::RankedMove& move : moves) {
+            if (!isFree(state, move.pos)) continue;  // played since the search
+            Draw::disc(ctx, boardToScreen(move.pos), MOVE_DISC_RADIUS, color);
+            Draw::centeredText(ctx, std::to_string(move.rank), SMALL_FONT_SIZE, boardToScreen(move.pos),
+                               p.textOnAccent);
+        }
+    };
+    ranked(state.studiedMoves, p.markStudied);
+    ranked(state.suggestions, p.markSuggestion);  // on top: a suggested move is also a studied one
+    for (Position pos : state.savingCaptures) Draw::disc(ctx, boardToScreen(pos), MOVE_DISC_RADIUS, p.markEndgame);
 }
 
 // Debug: the line of play the AI expects, as see-through numbered stones on the cells still empty
 // (against the AI, its first move has already been played).
 void drawExpectedLine(const RenderContext& ctx, const UIState& state) {
-    const auto isFree = [&](const UIState::Stone& step) {
-        return std::none_of(state.stones.begin(), state.stones.end(),
-                            [&](const UIState::Stone& stone) { return stone.pos == step.pos; });
-    };
     ShapeBatch shapes;
     for (const UIState::Stone& step : state.expectedLine) {
-        if (!isFree(step)) continue;
+        if (!isFree(state, step.pos)) continue;
         sf::Color ghost = step.player == Player::BLACK ? ctx.palette.stoneBlack : ctx.palette.stoneWhite;
         ghost.a = EXPECTED_ALPHA;
         shapes.disc(boardToScreen(step.pos), STONE_RADIUS, ghost);
     }
     shapes.draw(ctx);
     for (const UIState::Stone& step : state.expectedLine)
-        if (isFree(step))
+        if (isFree(state, step.pos))
             Draw::centeredText(ctx, std::to_string(step.moveNumber), SMALL_FONT_SIZE, boardToScreen(step.pos),
                                step.player == Player::BLACK ? ctx.palette.stoneWhite : ctx.palette.stoneBlack);
-}
-
-sf::Color overlayColor(const Palette& p, UIState::OverlayKind kind) {
-    switch (kind) {
-        case UIState::OverlayKind::LAST_MOVE:
-            return p.ringLastMove;
-        case UIState::OverlayKind::FORBIDDEN:
-            return p.ringForbidden;
-        case UIState::OverlayKind::THREAT:
-            return p.ringThreat;
-        case UIState::OverlayKind::SUGGESTION:
-            return p.ringSuggestion;
-        case UIState::OverlayKind::WIN_LINE:
-            return p.ringWinLine;
-        case UIState::OverlayKind::CAPTURED:
-            return p.captureMark;
-        case UIState::OverlayKind::ENDGAME:
-            return p.ringEndgame;
-    }
-    return p.ringLastMove;
-}
-
-// Rings around stones or cells; a cross where the last move captured a stone.
-void drawOverlays(const RenderContext& ctx, const UIState& state) {
-    for (const UIState::Overlay& overlay : state.overlays) {
-        const sf::Vector2f center = boardToScreen(overlay.pos);
-        const sf::Color color = overlayColor(ctx.palette, overlay.kind);
-        if (overlay.kind == UIState::OverlayKind::CAPTURED)
-            Draw::centeredText(ctx, "×", CAPTURE_MARK_FONT_SIZE, center, color);
-        else
-            Draw::ring(ctx, center, RING_RADIUS, color, RING_THICKNESS);
-    }
 }
 
 // Pro opening: the square around the centre where Black's second stone may not go.
@@ -145,7 +128,7 @@ void drawProZone(const RenderContext& ctx, const UIState& state) {
     const sf::Vector2f half{Layout::CELL_SIZE / 2.f, Layout::CELL_SIZE / 2.f};
     const sf::Vector2f topLeft = boardToScreen(Rules::BOARD_CENTER.moved({-1, -1}, reach)) - half;
     const sf::Vector2f bottomRight = boardToScreen(Rules::BOARD_CENTER.moved({1, 1}, reach)) + half;
-    Draw::rect(ctx, {topLeft, bottomRight - topLeft}, sf::Color::Transparent, ctx.palette.ringForbidden,
+    Draw::rect(ctx, {topLeft, bottomRight - topLeft}, sf::Color::Transparent, ctx.palette.markForbidden,
                RING_THICKNESS);
 }
 
@@ -174,10 +157,11 @@ void drawBoard(const RenderContext& ctx, const UIState& state) {
             Draw::stone(ctx, boardToScreen(stone.pos), STONE_RADIUS, stone.player);
 
     drawCoordinates(ctx);
+    drawLines(ctx, state);
+    drawStoneMarks(ctx, state);
     drawMoveNumbers(ctx, state);
-    drawHeatMap(ctx, state);
+    drawCellMarks(ctx, state);
     drawExpectedLine(ctx, state);
     drawProZone(ctx, state);
-    drawOverlays(ctx, state);
     drawHover(ctx, state);
 }

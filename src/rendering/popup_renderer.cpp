@@ -122,7 +122,7 @@ void drawColorChoice(const RenderContext& ctx, const UIState& state) {
 
 void drawHistory(const RenderContext& ctx, const UIState& state) {
     const Palette& p = ctx.palette;
-    const sf::Color accent = p.accentWarning;
+    const sf::Color accent = p.accent;
     const sf::FloatRect box = Draw::popupFrame(ctx, HISTORY_SIZE, accent);
     const float left = box.position.x + PADDING;
     const float top = box.position.y;
@@ -174,7 +174,7 @@ void drawPopup(const RenderContext& ctx, const UIState& state) {
             drawMessage(ctx, "Coup interdit", state.popupMessage, p.accentDanger);
             return;
         case Popup::ENDGAME_CAPTURE:
-            drawMessage(ctx, "Capture de fin de partie", state.popupMessage, p.accentWarning);
+            drawMessage(ctx, "Capture de fin de partie", state.popupMessage, p.markEndgame);
             return;
         case Popup::GAME_OVER:
             drawMessage(ctx, "Partie terminée", state.popupMessage, p.accentActive);
