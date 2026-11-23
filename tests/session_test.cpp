@@ -148,6 +148,27 @@ TEST(SessionTest, UndoBackToTheHumanColorChoice) {
     EXPECT_TRUE(session.chooseColor(ColorChoice::BLACK));
 }
 
+// Each AI move keeps the search it came from; the AI timer is computed from the moves still played.
+TEST(SessionTest, KeepsTheSearchBehindEachMove) {
+    Session session(FAST);
+    session.start(humanVsAi(Seat::FIRST));
+    session.playHuman({9, 9});
+    EXPECT_FALSE(session.getAiStats().has_value());
+    waitForAiMove(session);
+
+    EXPECT_EQ(session.getMoveSearch(0), nullptr);  // the human moved without any analysis
+    ASSERT_NE(session.getMoveSearch(1), nullptr);
+    EXPECT_EQ(session.getMoveSearch(1)->depth, FAST.maxDepth);
+    ASSERT_TRUE(session.getAiStats().has_value());
+    EXPECT_EQ(session.getAiStats()->lastDepth, FAST.maxDepth);
+
+    session.undo();
+    EXPECT_FALSE(session.getAiStats().has_value());
+    EXPECT_EQ(session.getMoveSearch(1), nullptr);
+    session.redo();
+    EXPECT_NE(session.getMoveSearch(1), nullptr);
+}
+
 TEST(SessionTest, UndoAgainstAiGoesBackToTheHumanTurn) {
     Session session(FAST);
     session.start(humanVsAi(Seat::FIRST));

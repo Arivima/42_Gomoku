@@ -80,15 +80,27 @@ std::string captureEvent(const MoveRecord& move) {
 }
 
 std::vector<UIState::HistoryRow> buildHistory(const Session& session) {
-    const auto& moves = session.getGame().getMoveHistory();
+    const Game& game = session.getGame();
+    const auto& moves = game.getMoveHistory();
     std::vector<UIState::HistoryRow> rows;
     rows.reserve(moves.size());
-    for (std::size_t i = 0; i < moves.size(); ++i) {
+    for (int i = 0; i < static_cast<int>(moves.size()); ++i) {
         const MoveRecord& move = moves[i];
-        rows.push_back(
-            {static_cast<int>(i) + 1, Labels::time(move.timestamp),
-             Labels::playerName(session.getGame().seatOf(static_cast<int>(i), move.player), session.getConfig()),
-             Labels::colorName(move.player), Labels::coord(move.pos), captureEvent(move)});
+        UIState::HistoryRow row{i + 1,
+                                Labels::time(move.timestamp),
+                                Labels::playerName(game.seatOf(i, move.player), session.getConfig()),
+                                Labels::colorName(move.player),
+                                Labels::coord(move.pos),
+                                "",
+                                "",
+                                "",
+                                captureEvent(move)};
+        if (const Session::MoveSearch* search = session.getMoveSearch(i)) {
+            row.searchTime = Labels::duration(search->ms);
+            row.searchDepth = std::to_string(search->depth);
+            row.searchNodes = Labels::number(search->nodes);
+        }
+        rows.push_back(row);
     }
     return rows;
 }

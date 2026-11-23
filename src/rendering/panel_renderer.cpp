@@ -30,7 +30,7 @@ constexpr float CAPTURE_STONE_RADIUS = 7.f;
 constexpr float CAPTURE_NAME_X = 22.f;  // after the stone, from the value column
 constexpr float CAPTURE_COUNT_X = 80.f;
 
-constexpr std::array<float, 4> STATS_COLUMNS = {100.f, 170.f, 240.f, 310.f};  // last, min, max, avg
+constexpr float STATS_AVERAGE_X = 270.f;  // second value column of the AI timer
 
 constexpr float DEBUG_ROW_H = 20.f;
 constexpr float DEBUG_COLUMN_W = 190.f;
@@ -103,32 +103,25 @@ float drawCaptures(const RenderContext& ctx, const UIState& state, float y) {
     return 2 * ROW_H;
 }
 
-// The timer the subject requires: how long the AI takes per move (average must stay under 500 ms).
+// The timer the subject requires: how long the AI took for its last move, and on average
+// (red above the 500 ms the subject allows). Every move's time is in the history.
 float drawAiStats(const RenderContext& ctx, const UIState& state, float y) {
     const Palette& p = ctx.palette;
-    auto row = [&](float rowY, const std::string& label, const std::array<std::string, 4>& cells,
-                   const std::array<sf::Color, 4>& colors, sf::Color labelColor) {
-        Draw::text(ctx, label, FONT_TEXT, {PANEL_X, rowY}, labelColor);
-        for (std::size_t i = 0; i < cells.size(); ++i)
-            Draw::text(ctx, cells[i], FONT_TEXT, {PANEL_X + STATS_COLUMNS[i], rowY}, colors[i]);
+    auto row = [&](int index, const std::string& label, const std::string& last, const std::string& average,
+                   sf::Color color, sf::Color averageColor) {
+        const float rowY = y + index * ROW_H;
+        Draw::text(ctx, label, FONT_TEXT, {PANEL_X, rowY}, p.textSecondary);
+        Draw::text(ctx, last, FONT_TEXT, {PANEL_X + VALUE_COLUMN, rowY}, color);
+        Draw::text(ctx, average, FONT_TEXT, {PANEL_X + STATS_AVERAGE_X, rowY}, averageColor);
     };
-    const std::array<sf::Color, 4> secondary{p.textSecondary, p.textSecondary, p.textSecondary, p.textSecondary};
-    const std::array<sf::Color, 4> plain{p.text, p.text, p.text, p.text};
-    Draw::text(ctx, "Temps de réflexion de l'IA", FONT_TEXT, {PANEL_X, y}, p.text);
-    row(y + ROW_H, "", {"dernier", "min", "max", "moyenne"}, secondary, p.textSecondary);
-
+    row(0, "Réflexion de l'IA :", "dernier coup", "moyenne", p.textSecondary, p.textSecondary);
     if (state.aiStats) {
         const AiStats& s = *state.aiStats;
-        auto num = [](int value) { return std::to_string(value); };
         const sf::Color avgColor = s.avgMs > AI_TIME_LIMIT_MS ? p.accentDanger : p.text;
-        row(y + 2 * ROW_H, "Temps",
-            {Labels::duration(s.lastMs), Labels::duration(s.minMs), Labels::duration(s.maxMs),
-             Labels::duration(s.avgMs)},
-            {p.text, p.text, p.text, avgColor}, p.text);
-        row(y + 3 * ROW_H, "Profondeur", {num(s.lastDepth), num(s.minDepth), num(s.maxDepth), num(s.avgDepth)}, plain,
-            p.text);
+        row(1, "Temps :", Labels::duration(s.lastMs), Labels::duration(s.avgMs), p.text, avgColor);
+        row(2, "Profondeur :", std::to_string(s.lastDepth), std::to_string(s.avgDepth), p.text, p.text);
     }
-    return 4 * ROW_H;
+    return 3 * ROW_H;
 }
 
 // "128 ms, profondeur 4, 12 345 positions évaluées"

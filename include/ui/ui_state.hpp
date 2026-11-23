@@ -68,6 +68,7 @@ struct UIState {
         std::string player;
         std::string color;
         std::string coord;
+        std::string searchTime, searchDepth, searchNodes;  // the search behind the move, empty if none
         std::string event;
     };
 

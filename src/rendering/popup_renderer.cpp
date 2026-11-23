@@ -14,9 +14,8 @@ constexpr float PADDING = 20.f;
 constexpr float TITLE_Y = 18.f;   // from the top of the box
 constexpr float FOOTER_Y = 26.f;  // from the bottom of the box
 
-constexpr unsigned FONT_TITLE = 20u;
-constexpr unsigned FONT_BODY = 15u;
-constexpr unsigned FONT_HINT = 12u;
+constexpr unsigned FONT_TITLE = Layout::FONT_HEADING;
+constexpr unsigned FONT_BODY = Layout::FONT_TEXT;
 
 constexpr sf::Vector2f MESSAGE_SIZE{420.f, 180.f};
 constexpr float MESSAGE_BODY_Y = 60.f;
@@ -34,12 +33,12 @@ constexpr sf::Vector2f CHOICE_BUTTON{170.f, 40.f};
 constexpr float CHOICE_BUTTON_GAP = 12.f;
 constexpr float CHOICE_BUTTONS_Y = 96.f;
 
-constexpr sf::Vector2f HISTORY_SIZE{620.f, 380.f};
+constexpr sf::Vector2f HISTORY_SIZE{800.f, 380.f};
 constexpr float HISTORY_HEADER_Y = 52.f;
 constexpr float HISTORY_ROWS_Y = 76.f;
 constexpr float HISTORY_ROW_H = 20.f;
 constexpr float HISTORY_CLOSE_HINT_X = 160.f;  // from the right edge of the box
-constexpr std::array<float, 6> HISTORY_COLUMNS = {0.f, 34.f, 170.f, 330.f, 410.f, 460.f};
+constexpr std::array<float, 9> HISTORY_COLUMNS = {0.f, 34.f, 110.f, 195.f, 265.f, 320.f, 400.f, 455.f, 560.f};
 
 void drawMessage(const RenderContext& ctx, const std::string& title, const std::string& body, sf::Color accent) {
     const sf::FloatRect box = Draw::popupFrame(ctx, MESSAGE_SIZE, accent);
@@ -51,7 +50,7 @@ void drawMessage(const RenderContext& ctx, const std::string& title, const std::
         Draw::text(ctx, line, FONT_BODY, {x, lineY}, ctx.palette.text);
         lineY += MESSAGE_LINE_H;
     }
-    Draw::text(ctx, "Cliquez ou appuyez sur une touche pour fermer", FONT_HINT,
+    Draw::text(ctx, "Cliquez ou appuyez sur une touche pour fermer", FONT_BODY,
                {x, box.position.y + box.size.y - FOOTER_Y}, ctx.palette.textSecondary);
 }
 
@@ -87,7 +86,7 @@ void drawRules(const RenderContext& ctx, const UIState& state) {
         }
         y += RULES_GROUP_GAP;
     }
-    Draw::text(ctx, "Appuyez sur une touche pour fermer", FONT_HINT, {labelX, box.position.y + box.size.y - FOOTER_Y},
+    Draw::text(ctx, "Appuyez sur une touche pour fermer", FONT_BODY, {labelX, box.position.y + box.size.y - FOOTER_Y},
                p.textSecondary);
 }
 
@@ -129,13 +128,13 @@ void drawHistory(const RenderContext& ctx, const UIState& state) {
     const float top = box.position.y;
     Draw::text(ctx, "Historique des coups", FONT_TITLE, {left, top + TITLE_Y}, accent);
 
-    auto row = [&](float y, const std::array<std::string, 6>& cells, sf::Color color, sf::Color eventColor) {
+    auto row = [&](float y, const std::array<std::string, 9>& cells, sf::Color color, sf::Color eventColor) {
         for (std::size_t i = 0; i < cells.size(); ++i)
-            Draw::text(ctx, cells[i], FONT_HINT, {left + HISTORY_COLUMNS[i], y},
+            Draw::text(ctx, cells[i], FONT_BODY, {left + HISTORY_COLUMNS[i], y},
                        i + 1 == cells.size() ? eventColor : color);
     };
-    row(top + HISTORY_HEADER_Y, {"#", "Heure", "Joueur", "Couleur", "Case", "Événement"}, p.textSecondary,
-        p.textSecondary);
+    row(top + HISTORY_HEADER_Y, {"#", "Heure", "Joueur", "Couleur", "Case", "Temps", "Prof.", "Positions", "Événement"},
+        p.textSecondary, p.textSecondary);
     Draw::rect(ctx, {{left, top + HISTORY_HEADER_Y + 16.f}, {HISTORY_SIZE.x - 2.f * PADDING, 1.f}}, p.textSecondary);
 
     const int total = static_cast<int>(state.history.size());
@@ -144,14 +143,16 @@ void drawHistory(const RenderContext& ctx, const UIState& state) {
     for (int i = first; i < last; ++i) {
         const UIState::HistoryRow& r = state.history[i];
         row(top + HISTORY_ROWS_Y + (i - first) * HISTORY_ROW_H,
-            {std::to_string(r.number), r.time, r.player, r.color, r.coord, r.event}, p.text, p.accentDanger);
+            {std::to_string(r.number), r.time, r.player, r.color, r.coord, r.searchTime, r.searchDepth, r.searchNodes,
+             r.event},
+            p.text, p.accentDanger);
     }
 
     const float footerY = top + box.size.y - FOOTER_Y;
     std::string hint = "Haut / Bas ou molette pour défiler";
     if (total > 0) hint += ", coup " + std::to_string(last) + " sur " + std::to_string(total);
-    Draw::text(ctx, hint, FONT_HINT, {left, footerY}, p.textSecondary);
-    Draw::text(ctx, "Touche pour fermer", FONT_HINT, {box.position.x + box.size.x - HISTORY_CLOSE_HINT_X, footerY},
+    Draw::text(ctx, hint, FONT_BODY, {left, footerY}, p.textSecondary);
+    Draw::text(ctx, "Touche pour fermer", FONT_BODY, {box.position.x + box.size.x - HISTORY_CLOSE_HINT_X, footerY},
                p.textSecondary);
 }
 

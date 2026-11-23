@@ -9,7 +9,7 @@ Session::~Session() {
 void Session::start(const GameConfig& config) {
     m_config = config;
     m_game = Game{Board{}, Player::BLACK, config.openingRule};
-    m_aiStats = AiStatsAccumulator{};
+    m_moveSearches.clear();
     m_lastAiSearch.reset();
     onPositionChanged();
 }
@@ -57,7 +57,6 @@ std::optional<MoveResult> Session::update(bool wantAnalysis, bool aiMayPlay) {
     std::optional<Position> move = bestMove(search.scores);
     if (!move) move = m_game.findLegalMoveNear(Rules::BOARD_CENTER);
     if (!move) return std::nullopt;
-    m_aiStats.record(search.ms, search.depth);
     m_lastAiSearch = search;
     return play(*move);
 }
@@ -66,14 +65,47 @@ bool Session::needsSearch(bool wantAnalysis) const {
     return !m_analysis && (isAiTurn() || (wantAnalysis && !m_game.isGameOver()));
 }
 
-bool Session::isAiTurn() const {
-    if (m_game.isGameOver() || m_config.mode == GameMode::HUMAN_VS_HUMAN) return false;
-    return m_config.mode == GameMode::AI_VS_AI || m_game.getSeatToAct() != m_config.humanSeat;
+bool Session::isAiTurn() const { return !m_game.isGameOver() && isAiSeat(m_game.getSeatToAct()); }
+
+bool Session::isAiSeat(Seat seat) const {
+    if (m_config.mode == GameMode::HUMAN_VS_HUMAN) return false;
+    return m_config.mode == GameMode::AI_VS_AI || seat != m_config.humanSeat;
+}
+
+const Session::MoveSearch* Session::getMoveSearch(int moveIndex) const {
+    const bool known = moveIndex < m_game.getMoveCount() && moveIndex < static_cast<int>(m_moveSearches.size());
+    return known && m_moveSearches[moveIndex] ? &*m_moveSearches[moveIndex] : nullptr;
+}
+
+// From the searches behind the AI's moves still in the history (an undone move no longer counts).
+std::optional<AiStats> Session::getAiStats() const {
+    AiStats stats;
+    float totalMs = 0.f;
+    int totalDepth = 0, count = 0;
+    const auto& moves = m_game.getMoveHistory();
+    for (int i = 0; i < static_cast<int>(moves.size()); ++i) {
+        const MoveSearch* search = getMoveSearch(i);
+        if (!search || !isAiSeat(m_game.seatOf(i, moves[i].player))) continue;
+        stats.lastMs = search->ms, stats.lastDepth = search->depth;
+        totalMs += search->ms, totalDepth += search->depth, ++count;
+    }
+    if (count == 0) return std::nullopt;
+    stats.avgMs = totalMs / static_cast<float>(count);
+    stats.avgDepth = totalDepth / count;
+    return stats;
 }
 
 MoveResult Session::play(Position pos) {
+    // The search of the position this move is played from, if one finished.
+    std::optional<MoveSearch> search;
+    if (m_analysis) search = MoveSearch{m_analysis->result.ms, m_analysis->result.depth, m_analysis->result.nodes};
+    const int moveIndex = m_game.getMoveCount();
     const MoveResult result = m_game.makeMove(pos);
-    if (result.success()) onPositionChanged();
+    if (result.success()) {
+        m_moveSearches.resize(moveIndex);  // a new move replaces whatever could have been redone
+        m_moveSearches.push_back(search);
+        onPositionChanged();
+    }
     return result;
 }
 

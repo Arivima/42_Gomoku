@@ -35,6 +35,14 @@ public:
         std::optional<MoveScore> best;  // best move found so far
     };
 
+    // The search behind a move that was played: the AI's own for its moves, the coach's analysis
+    // for a human's when there was one.
+    struct MoveSearch {
+        float ms;
+        int depth;
+        long long nodes;
+    };
+
     // Board hints of the current position, computed once per position.
     struct PositionHints {
         std::vector<Position> forbidden;        // double-threes for the player to move (coach)
@@ -66,10 +74,13 @@ public:
     bool hasPendingWork(bool wantAnalysis) const { return isSearching() || needsSearch(wantAnalysis); }
 
     bool isAiTurn() const;  // the AI must move or choose a color
+    bool isAiSeat(Seat seat) const;
     bool isSearching() const { return m_search.valid(); }
     const Game& getGame() const { return m_game; }
     const GameConfig& getConfig() const { return m_config; }
-    std::optional<AiStats> getAiStats() const { return m_aiStats.summary(); }
+    std::optional<AiStats> getAiStats() const;  // nullopt until the AI has played
+    // The search behind move `moveIndex` (0-based) of the history, if any.
+    const MoveSearch* getMoveSearch(int moveIndex) const;
 
     // Search of the current position (every legal move scored); nullptr until it is done.
     const SearchResult* getAnalysis() const { return m_analysis ? &m_analysis->result : nullptr; }
@@ -93,11 +104,11 @@ private:
     GameConfig m_config;
     Game m_game;
     AiEngine m_ai;
-    AiStatsAccumulator m_aiStats;
-    int m_positionVersion = 0;                   // bumped whenever the position changes
-    std::future<Search> m_search;                // running search, if any
-    std::shared_ptr<SearchProgress> m_progress;  // its progress, shared with the search thread
-    int m_searchVersion = 0;                     // position it searches
+    std::vector<std::optional<MoveSearch>> m_moveSearches;  // by move index; kept for redo
+    int m_positionVersion = 0;                              // bumped whenever the position changes
+    std::future<Search> m_search;                           // running search, if any
+    std::shared_ptr<SearchProgress> m_progress;             // its progress, shared with the search thread
+    int m_searchVersion = 0;                                // position it searches
     Clock::time_point m_searchStart;
     std::optional<Search> m_analysis;  // finished search of the current position
     std::optional<SearchResult> m_lastAiSearch;
